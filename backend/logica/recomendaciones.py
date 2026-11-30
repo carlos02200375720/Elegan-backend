@@ -11,7 +11,7 @@ from backend.logica.recomendaciones_datos import (
     _ids,
 )
 from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
-from backend.logica.ml_recomendador import reordenar_con_modelo
+from backend.logica.ml_modelo import reordenar_con_modelo
 
 
 def obtener_recomendaciones(
