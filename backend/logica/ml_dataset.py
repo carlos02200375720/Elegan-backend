@@ -101,7 +101,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             if item.get("productId")
         )
     products = {str(p["_id"]): p for p in db["products"].find(
-        {"_id": {"$in": list(product_ids)}},
+        {"_id": {"$in": list(product_ids)}, "isActive": True, "stock": {"$gt": 0}},
         {"_id": 1, "category": 1, "price": 1, "createdAt": 1, "isFeatured": 1},
     )}
     sales, engagement = _global_stats(db)
@@ -164,6 +164,6 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     rows.sort(key=lambda row: _utc(row["at"]))
     return {"rows": rows, "positive": sum(r["label"] == 1 for r in rows),
             "negative": sum(r["label"] == 0 for r in rows),
-            "catalogCount": db["products"].count_documents({"isActive": True})}
+            "catalogCount": db["products"].count_documents({"isActive": True, "stock": {"$gt": 0}})}
 
 
