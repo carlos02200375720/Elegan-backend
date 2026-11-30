@@ -54,6 +54,7 @@ from backend.logica.autenticacion import inicializar_super_admin
 from backend.logica.tareas_multimedia import inicializar_indices_tareas_multimedia
 from backend.logica.presencia import inicializar_indices_presencia
 from backend.logica.vistas_productos import inicializar_indices_vistas_productos
+from backend.logica.recomendaciones_metricas import actualizar_metricas_recomendaciones
 
 logger = logging.getLogger("elegan")
 
@@ -83,6 +84,21 @@ async def _recuperar_reservas_vencidas(database):
         except Exception:
             logger.exception("Falló la recuperación de reservas vencidas; se reintentará.")
         await asyncio.sleep(60)
+
+
+async def _actualizar_metricas_recomendaciones_periodicamente(database):
+    while True:
+        try:
+            actualizado = await asyncio.to_thread(
+                actualizar_metricas_recomendaciones, database
+            )
+            if actualizado:
+                logger.info("Métricas globales de recomendaciones actualizadas.")
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Falló la actualización de métricas de recomendaciones.")
+        await asyncio.sleep(600)
 
 
 def _sanitizar_evento_sentry(event, hint):
@@ -167,6 +183,9 @@ async def lifespan(application: FastAPI):
         application.state.inventory_recovery_task = asyncio.create_task(
             _recuperar_reservas_vencidas(database)
         )
+        application.state.recommendation_metrics_task = asyncio.create_task(
+            _actualizar_metricas_recomendaciones_periodicamente(database)
+        )
         await iniciar_observador_eventos(database)
         logger.info("MongoDB conectado, índices y canal WebSocket inicializados.")
     except Exception as exc:
@@ -186,6 +205,10 @@ async def lifespan(application: FastAPI):
         if recovery_task is not None:
             recovery_task.cancel()
             await asyncio.gather(recovery_task, return_exceptions=True)
+        recommendation_task = getattr(application.state, "recommendation_metrics_task", None)
+        if recommendation_task is not None:
+            recommendation_task.cancel()
+            await asyncio.gather(recommendation_task, return_exceptions=True)
         await detener_observador_eventos()
         mongo_client.close()
 
