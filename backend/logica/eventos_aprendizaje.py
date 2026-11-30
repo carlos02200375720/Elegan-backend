@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timezone
 from typing import Any
 
@@ -25,7 +26,7 @@ def inicializar_indices_eventos_aprendizaje(db: Any) -> None:
         name="idx_learning_events_user_received",
     )
     eventos.create_index(
-        [("visitorId", ASCENDING), ("receivedAt", DESCENDING)],
+        [("visitorIdHash", ASCENDING), ("receivedAt", DESCENDING)],
         name="idx_learning_events_visitor_received",
     )
     eventos.create_index(
@@ -75,7 +76,7 @@ def registrar_lote_eventos_aprendizaje(
         if user_id:
             documento["userId"] = user_id
         else:
-            documento["visitorId"] = visitor_id
+            documento["visitorIdHash"] = hashlib.sha256(visitor_id.encode("utf-8")).hexdigest()
         for campo in (
             "productId", "categoryId", "sessionId", "placement",
             "source", "position", "resultCount", "queryLength",
@@ -96,7 +97,9 @@ def registrar_lote_eventos_aprendizaje(
                 existente is not None
                 and existente.get("eventType") == tipo
                 and existente.get("userId") == user_id
-                and existente.get("visitorId") == (None if user_id else visitor_id)
+                and existente.get("visitorIdHash") == (
+                    None if user_id else hashlib.sha256(visitor_id.encode("utf-8")).hexdigest()
+                )
                 and existente.get("productId") == product_id
             )
             if not misma_identidad:
