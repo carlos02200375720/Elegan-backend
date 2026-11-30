@@ -7,6 +7,7 @@ from backend.logica.pagos_transferencia import liberar_transferencias_vencidas
 from backend.logica.ordenes import (
     actualizar_estado_orden,
     listar_ordenes,
+    obtener_resumen_productos_vendidos,
 )
 
 router_movil_ordenes = APIRouter(
@@ -36,6 +37,14 @@ def listar_ordenes_admin(
 ):
     liberar_transferencias_vencidas(db)
     return listar_ordenes(db, user, solo_usuario=False, limit=limit, cursor=cursor)
+
+
+@router_admin_ordenes.get("/best-sellers")
+def resumen_productos_mas_vendidos_admin(
+    limit: int = Query(default=10, ge=1, le=50),
+    _admin=Depends(requerir_administrador), db=Depends(obtener_db),
+):
+    return obtener_resumen_productos_vendidos(db, limite=limit)
 
 
 @router_admin_ordenes.patch("/{order_id}")
