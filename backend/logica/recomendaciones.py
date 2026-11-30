@@ -104,6 +104,24 @@ def obtener_recomendaciones(
     if not candidatos_ids:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
+        category_scores: Counter[str] = Counter()
+        for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)):
+            for event in source:
+                product = historical_products.get(str(event.get("productId") or ""))
+                category = str((product or {}).get("category") or "").strip()
+                if category:
+                    category_scores[category] += weight
+        for order in compras_usuario:
+            for item in order.get("items", []):
+                product = historical_products.get(str(item.get("productId") or ""))
+                category = str((product or {}).get("category") or "").strip()
+                if category:
+                    category_scores[category] += 5
+        preferred_categories = [name for name, _ in category_scores.most_common(5)]
+        candidatos_ids.update(_candidatos_por_categoria(db, preferred_categories, 250))
+    if categoria:
+        candidatos_ids.update(_candidatos_por_categoria(db, [categoria], 250))
+
     candidate_filter: dict[str, Any] = {
         "_id": {"$in": list(candidatos_ids), "$nin": list(exclusiones)},
         "isActive": True,
