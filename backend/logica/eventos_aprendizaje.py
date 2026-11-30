@@ -91,7 +91,7 @@ def registrar_lote_eventos_aprendizaje(
         except DuplicateKeyError:
             existente = coleccion.find_one(
                 {"eventId": documento["eventId"]},
-                {"eventType": 1, "userId": 1, "visitorId": 1, "productId": 1},
+                {"eventType": 1, "userId": 1, "visitorIdHash": 1, "productId": 1},
             )
             misma_identidad = (
                 existente is not None
