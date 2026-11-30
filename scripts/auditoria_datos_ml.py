@@ -76,6 +76,12 @@ def profile(collection: Any, fields: list[str], dates: list[str]) -> dict:
         ]}}
     for field in dates:
         value_type = {"$type": f"${field}"}
+        group[f"{field}Missing"] = {"$sum": {"$cond": [
+            {"$in": [value_type, ["missing", "null"]]}, 1, 0
+        ]}}
+        group[f"{field}Empty"] = {"$sum": {"$cond": [
+            {"$eq": [f"${field}", ""]}, 1, 0
+        ]}}
         group[f"{field}Min"] = {"$min": {"$cond": [
             {"$eq": [value_type, "date"]}, f"${field}", None
         ]}}
@@ -197,7 +203,7 @@ def main() -> int:
             print(output)
         return 0
     except (PyMongoError, OSError, ValueError) as error:
-        print(f"Auditoría no completada: {type(error).__name__}: {error}", file=sys.stderr)
+        print(f"Auditoría no completada: {type(error).__name__}. Revisa conectividad, permisos read y límites de consulta.", file=sys.stderr)
         return 1
     finally:
         client.close()
