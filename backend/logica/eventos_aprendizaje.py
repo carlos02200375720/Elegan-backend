@@ -44,11 +44,9 @@ def registrar_lote_eventos_aprendizaje(
     if not user_id and not visitor_id:
         raise HTTPException(status_code=422, detail="VISITOR_ID_REQUIRED")
 
-    ahora = datetime.now(timezone.utc)
-    aceptados = 0
-    duplicados = 0
-    coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
-
+    # Validar el lote completo antes de escribir: un evento inválido no debe
+    # dejar un lote parcialmente persistido.
+    eventos_preparados = []
     for evento in eventos:
         tipo = evento["eventType"]
         product_id = str(evento.get("productId") or "").strip() or None
@@ -60,7 +58,14 @@ def registrar_lote_eventos_aprendizaje(
             )
             if producto is None:
                 raise HTTPException(status_code=404, detail="PRODUCT_NOT_FOUND")
+        eventos_preparados.append((evento, tipo, product_id))
 
+    ahora = datetime.now(timezone.utc)
+    aceptados = 0
+    duplicados = 0
+    coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
+
+    for evento, tipo, product_id in eventos_preparados:
         documento = {
             "eventId": evento["eventId"],
             "eventType": tipo,
