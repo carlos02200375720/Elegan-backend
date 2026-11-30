@@ -125,7 +125,19 @@ def obtener_recomendaciones(
     }
     if categoria:
         candidate_filter["category"] = categoria
-    products = list(db["products"].find(candidate_filter).limit(700))
+    products = list(db["products"].find(
+        candidate_filter,
+        {
+            "_id": 1,
+            "category": 1,
+            "price": 1,
+            "reviewCount": 1,
+            "rating": 1,
+            "isFeatured": 1,
+            "createdAt": 1,
+            "updatedAt": 1,
+        },
+    ))
     if not products:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
@@ -185,9 +197,24 @@ def obtener_recomendaciones(
         limite=limite,
         ahora=ahora,
     )
+    selected_ids = [str(item["_id"]) for item in selected]
+    full_products = {
+        str(item["_id"]): item
+        for item in db["products"].find(
+            {
+                "_id": {"$in": selected_ids},
+                "isActive": True,
+                "stock": {"$gt": 0},
+            }
+        )
+    }
     from backend.logica.productos import formatear_producto
     return {
-        "items": [formatear_producto(item) for item in selected],
+        "items": [
+            formatear_producto(full_products[product_id])
+            for product_id in selected_ids
+            if product_id in full_products
+        ],
         "strategy": "personalizada" if user_id or visitor_id else "popularidad",
         "placement": ubicacion,
     }
