@@ -29,7 +29,7 @@ def estado_modelo_ml(db=Depends(obtener_db)):
     ))
     for item in feedback:
         impressions = int(item.get("impressions") or 0)
-        item["ctr"] = round(int(item.get("clicks") or 0) / impressions, 4) if impressions else 0.0
+        item["observedClickRatio"] = round(int(item.get("clicks") or 0) / impressions, 4) if impressions else 0.0
     return {
         "modelAvailable": modelo is not None,
         "model": modelo,
