@@ -57,6 +57,7 @@ jobs:
             exit 1
           fi
           docker run --rm \
+            -v "$GITHUB_WORKSPACE/tests:/app/tests:ro" \
             -e MONGODB_URI="mongodb://127.0.0.1:27017" \
             -e MONGODB_DATABASE="elegan_db" \
             -e GCS_BUCKET_NAME="elegan-bucket" \
