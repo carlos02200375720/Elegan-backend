@@ -23,7 +23,6 @@ def obtener_recomendaciones(
     """Clasificador híbrido: ventas verificadas, afinidad e interacción reciente."""
     limite = min(30, max(1, int(limite)))
     ahora = datetime.now(timezone.utc)
-    desde_ventas = ahora - timedelta(days=90)
     desde_interacciones = ahora - timedelta(days=45)
     exclusiones = {str(value).strip() for value in (excluir_ids or []) if str(value).strip()}
     visitor_id = str(visitor_id or "").strip()[:128] or None
