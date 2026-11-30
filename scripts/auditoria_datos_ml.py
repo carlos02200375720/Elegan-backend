@@ -157,10 +157,10 @@ def audit_database(db: Any) -> dict:
             "No se consultan ni exportan valores personales; solo agregados.",
             "Los perfiles y duplicados recorren la colección completa y pueden consumir I/O.",
             "product_views tiene TTL de 60 días en el código; su historial anterior puede haber expirado.",
-            "deliveredAt se audita porque el código revisado no lo establece al marcar entregado.",
+            "deliveredAt se audita porque el código revisado no lo establece al marcar entregado.",\n            "Las colecciones conocidas se derivaron de backend/logica, backend/rutas y backend/main.py; las colecciones existentes no clasificadas también se cuentan.",\n            "La auditoría no crea colecciones: MongoDB crea colecciones al insertar el primer documento o al crearlas explícitamente.",
         ],
     }
-    for name, schema in SCHEMAS.items():
+    for name in sorted(existing - set(SCHEMAS)):\n        col = db[name]\n        report["unclassifiedCollections"].append(name)\n        report["collections"][name] = {"documentCount": col.count_documents({}, maxTimeMS=MAX_TIME_MS), "schemaProfile": "COUNT_ONLY_UNCLASSIFIED"}\n\n    for name, schema in SCHEMAS.items():
         if name not in existing:
             report["missingCollections"].append(name)
             continue
