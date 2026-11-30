@@ -88,6 +88,22 @@ def eliminar_cuenta_cliente(db: Any, user: dict) -> dict:
             },
         )
 
+    # La actividad anónima vinculada al visitante también pertenece a la cuenta.
+    hashes_visitante = [
+        str(link["visitorIdHash"])
+        for link in db["learning_identity_links"].find(
+            {"userId": user_id}, {"visitorIdHash": 1}
+        )
+        if link.get("visitorIdHash")
+    ]
+    db["learning_events"].delete_many({
+        "$or": [
+            {"userId": user_id},
+            {"visitorIdHash": {"$in": hashes_visitante}},
+        ]
+    })
+    db["learning_identity_links"].delete_many({"userId": user_id})
+
     # Datos personales y actividad que no necesitan conservarse.
     colecciones_usuario = (
         "cart",
@@ -96,7 +112,6 @@ def eliminar_cuenta_cliente(db: Any, user: dict) -> dict:
         "publication_shares",
         "comments",
         "supportMessages",
-        "learning_events",
         "product_views",
     )
     for collection_name in colecciones_usuario:
