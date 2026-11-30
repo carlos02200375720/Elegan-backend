@@ -18,22 +18,31 @@ NEGATIVE_EVENTS = {"recommendation_impression"}
 VALID_ORDER_STATES = {"confirmado", "en_proceso", "enviado", "entregado"}
 
 
-def _identity(event: dict) -> str | None:
+def _identity(event: dict, links: dict | None = None) -> str | None:
     if event.get("userId"):
         return "u:" + str(event["userId"])
-    if event.get("visitorIdHash"):
-        return "v:" + str(event["visitorIdHash"])
-    return None
+    visitor_hash = str(event.get("visitorIdHash") or "")
+    if visitor_hash and links and visitor_hash in links:
+        return "u:" + links[visitor_hash]
+    return "v:" + visitor_hash if visitor_hash else None
 
 
 def _features(product: dict, sales: dict, engagement: dict, affinity: dict,
               reference_price: float, now: datetime) -> list[float]:
     product_id = str(product.get("_id") or product.get("productId") or "")
     category = str(product.get("category") or "")
-    price = max(0.0, float(product.get("price") or 0))
+    try:
+        price = max(0.0, float(product.get("price") or 0))
+    except (TypeError, ValueError):
+        price = 0.0
     fit = 0.0 if reference_price <= 0 else max(0.0, 1.0 - min(1.0, abs(price-reference_price)/reference_price))
     created = product.get("createdAt")
-    age = max(0.0, (now-created).total_seconds()/86400) if isinstance(created, datetime) else 365.0
+    if isinstance(created, datetime):
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        age = max(0.0, (now-created).total_seconds()/86400)
+    else:
+        age = 365.0
     return [1.0, math.log1p(max(0, sales.get(product_id, 0))),
             math.log1p(max(0, engagement.get(product_id, 0))),
             math.log1p(max(0, affinity.get(category, 0))), fit,
@@ -76,13 +85,16 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         product = products.get(str(event["productId"]))
         if identity and product and event.get("eventType") in POSITIVE_EVENTS:
             category_counts[identity][str(product.get("category") or "")] += 1
-            price = float(product.get("price") or 0)
+            try:
+                price = float(product.get("price") or 0)
+            except (TypeError, ValueError):
+                price = 0.0
             if price > 0:
                 user_prices[identity].append(price)
     rows = []
     seen = set()
     for event in events:
-        identity = _identity(event)
+        identity = _identity(event, links)
         product_id = str(event.get("productId") or "")
         product = products.get(product_id)
         if not identity or not product:
