@@ -36,8 +36,8 @@ La ruta administrativa `GET /api/admin/ml/status` muestra la versión activa, m�
 
 ## Requisitos para activar entrenamiento real
 
-1. Android debe enviar `recommendation_impression` para cada producto realmente mostrado y `recommendation_click` cuando el usuario lo abra, con el mismo `sessionId`, `productId` y `placement`. El `eventId` debe permanecer igual en los reintentos de la cola Room/WorkManager.
-2. Android debe incluir `visitorId` también en solicitudes autenticadas para vincular la navegación anónima anterior.
+1. Android debe enviar `recommendation_impression` para cada producto realmente mostrado y `recommendation_click` cuando el usuario lo abra, con `sessionId`, `productId`, `placement` y el `modelVersion` devuelto por la API. El `eventId` debe permanecer igual en los reintentos de la cola Room/WorkManager. El backend registra conteos agregados de impresiones y clics por versión; `observedClickRatio` es una señal operativa, no un CTR causal, porque el contrato actual todavía no correlaciona cada clic con un identificador único de impresión.
+2. Android debe incluir `visitorId` también en solicitudes autenticadas para vincular la navegación anónima anterior. Al eliminar una cuenta, también se borran sus eventos y los eventos anónimos vinculados a los hashes de visitante de esa cuenta.
 3. Debe ejecutarse el entrenamiento con datos reales y revisar el endpoint administrativo antes de considerar el modelo apto.
 4. El reentrenamiento periódico se programa como Cloud Run Job/Cloud Scheduler solo después de observar volumen y calidad suficientes. No se activa automáticamente en cada instancia web.
 
