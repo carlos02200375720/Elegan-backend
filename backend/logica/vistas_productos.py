@@ -80,5 +80,11 @@ def registrar_vista_producto(
         db["product_views"].insert_one(document)
         duplicate = False
     except DuplicateKeyError:
+        existing = db["product_views"].find_one(
+            {"$or": [{"eventId": event_id}, {"dedupeKey": dedupe_key}]},
+            {"productId": 1},
+        )
+        if existing is None or str(existing.get("productId")) != product_id:
+            raise HTTPException(status_code=409, detail="PRODUCT_VIEW_EVENT_CONFLICT")
         duplicate = True
     return {"success": True, "duplicate": duplicate}
