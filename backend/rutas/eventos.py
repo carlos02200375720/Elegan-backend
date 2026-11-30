@@ -101,6 +101,8 @@ class _RealtimeHub:
                             "documentId": document_id,
                         }
                         for websocket, (cliente, user_id, _connection_id) in list(self._clients.items()):
+                            if collection == "user_presence" and cliente != "admin":
+                                continue
                             if cliente == "movil" and collection not in COLECCIONES_PUBLICAS_MOVIL:
                                 # En deletes no existe fullDocument; se omiten los eventos
                                 # privados sin propietario para no filtrar actividad ajena.
