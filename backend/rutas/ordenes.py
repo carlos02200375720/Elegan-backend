@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Query
+from datetime import date, datetime, time, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from backend.modelo.ordenes import OrdenActualizarEstado
 from backend.middleware.autorizacion import requerir_administrador
@@ -41,10 +43,30 @@ def listar_ordenes_admin(
 
 @router_admin_ordenes.get("/best-sellers")
 def resumen_productos_mas_vendidos_admin(
-    limit: int = Query(default=10, ge=1, le=50),
+    limit: int = Query(default=5, ge=1, le=100),
+    start_date: date | None = Query(default=None, alias="startDate"),
+    end_date: date | None = Query(default=None, alias="endDate"),
     _admin=Depends(requerir_administrador), db=Depends(obtener_db),
 ):
-    return obtener_resumen_productos_vendidos(db, limite=limit)
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(status_code=422, detail="INVALID_DATE_RANGE")
+
+    # Las fechas del panel se interpretan en hora local de República Dominicana (UTC-4).
+    zona_local = timezone(timedelta(hours=-4))
+    fecha_inicio = (
+        datetime.combine(start_date, time.min, tzinfo=zona_local).astimezone(timezone.utc)
+        if start_date else None
+    )
+    fecha_fin_exclusiva = (
+        datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=zona_local).astimezone(timezone.utc)
+        if end_date else None
+    )
+    return obtener_resumen_productos_vendidos(
+        db,
+        limite=limit,
+        fecha_inicio=fecha_inicio,
+        fecha_fin_exclusiva=fecha_fin_exclusiva,
+    )
 
 
 @router_admin_ordenes.patch("/{order_id}")
