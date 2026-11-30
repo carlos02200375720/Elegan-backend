@@ -29,6 +29,11 @@ def inicializar_indices_vistas_productos(db: Any) -> None:
         [("dedupeKey", 1)], unique=True,
         name="uq_product_views_dedupe_key",
     )
+    collection.create_index(
+        [("createdAt", 1)],
+        expireAfterSeconds=60 * 24 * 60 * 60,
+        name="ttl_product_views_60d",
+    )
 
 
 def registrar_vista_producto(
@@ -60,7 +65,7 @@ def registrar_vista_producto(
 
     now = datetime.now(timezone.utc)
     identity = f"user:{user['_id']}" if user is not None else f"visitor:{visitor_id}"
-    bucket = int(now.timestamp() // 600)
+    bucket = int(now.timestamp() // (6 * 60 * 60))
     dedupe_key = hashlib.sha256(
         f"{identity}:{product_id}:{bucket}".encode("utf-8")
     ).hexdigest()
