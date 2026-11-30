@@ -88,7 +88,7 @@ def _eventos_interacciones(db: Any, limite: int) -> list[dict]:
                 "visitorIdHash": visitor_hash,
                 "productId": str(row.get("productId") or ""),
                 "sessionId": None,
-                "receivedAt": row.get("createdAt") or row.get("updatedAt"),
+                "receivedAt": row.get("createdAt") or row.get("updatedAt") or datetime.now(timezone.utc),
             })
     return eventos
 
