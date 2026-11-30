@@ -7,6 +7,7 @@ from pymongo import DESCENDING
 from backend.logica.recomendaciones_datos import (
     ESTADOS_VENTA_VALIDOS,
     _candidatos_por_categoria,
+    _historial_y_categorias,
     _ids,
 )
 from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
@@ -105,30 +106,13 @@ def obtener_recomendaciones(
     if not candidatos_ids:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
-    historical_products = {}
-    if user_id or visitor_id:
-        historical_products = {
-            str(item["_id"]): item
-            for item in db["products"].find(
-                {"_id": {"$in": list(candidatos_ids)}},
-                {"category": 1, "price": 1},
-            )
-        }
-        category_scores: Counter[str] = Counter()
-        for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)):
-            for event in source:
-                product = historical_products.get(str(event.get("productId") or ""))
-                category = str((product or {}).get("category") or "").strip()
-                if category:
-                    category_scores[category] += weight
-        for order in compras_usuario:
-            for item in order.get("items", []):
-                product = historical_products.get(str(item.get("productId") or ""))
-                category = str((product or {}).get("category") or "").strip()
-                if category:
-                    category_scores[category] += 5
-        preferred_categories = [name for name, _ in category_scores.most_common(5)]
-        candidatos_ids.update(_candidatos_por_categoria(db, preferred_categories, 250))
+    historical_products, preferred_categories = _historial_y_categorias(
+        db,
+        candidatos_ids,
+        [(likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)],
+        compras_usuario,
+    )
+    candidatos_ids.update(_candidatos_por_categoria(db, preferred_categories, 250))
     if categoria:
         candidatos_ids.update(_candidatos_por_categoria(db, [categoria], 250))
 
