@@ -46,9 +46,17 @@ def listar_productos_movil(
 def recomendar_productos_movil(
     product_id: str,
     limit: int = Query(default=12, ge=1, le=30),
+    authorization: str | None = Header(default=None),
     db=Depends(obtener_db),
 ):
-    return recomendar_productos(db, product_id, limit)
+    user = None
+    if authorization:
+        if not authorization.startswith("Bearer ") or not authorization[7:].strip():
+            raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
+        user = verificar_token(authorization[7:].strip(), db, "movil")
+    return recomendar_productos(
+        db, product_id, limit, user_id=str(user["_id"]) if user else None
+    )
 
 
 @router_movil_productos.get("/recommendations")
