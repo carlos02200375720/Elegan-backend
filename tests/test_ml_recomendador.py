@@ -23,6 +23,8 @@ class ModeloRecomendadorTest(unittest.TestCase):
                 "features": [1.0, float(index >= 20), float(index >= 20),
                              0.0, 0.0, 0.0, 0.0],
                 "label": 1 if index >= 20 else 0,
+                "productId": f"p{index % 5}",
+                "category": f"c{index % 2}",
             })
         weights = _train(rows, epochs=500)
         self.assertGreater(_sigmoid(sum(a*b for a, b in zip(
@@ -30,9 +32,11 @@ class ModeloRecomendadorTest(unittest.TestCase):
         ))), _sigmoid(sum(a*b for a, b in zip(
             weights, rows[0]["features"]
         ))))
-        metrics = _evaluate(weights, rows)
+        metrics = _evaluate(weights, rows, catalog_count=10)
         self.assertEqual(metrics["samples"], 40)
         self.assertGreaterEqual(metrics["accuracy"], 0.5)
+        self.assertEqual(metrics["productCoverage"], 0.5)
+        self.assertEqual(metrics["categoryDiversity"], 0.4)
 
 
 if __name__ == "__main__":
