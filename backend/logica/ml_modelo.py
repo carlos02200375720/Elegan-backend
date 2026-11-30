@@ -70,11 +70,14 @@ def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
         return {"published": False, "reason": "MODEL_QUALITY_GATE_FAILED",
                 "metrics": metrics}
     version = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:8]
-    document = {"_id": "active", "version": version, "features": list(FEATURES),
-                "weights": weights, "metrics": metrics, "samples": len(rows),
-                "positive": dataset["positive"], "negative": dataset["negative"],
-                "trainedAt": datetime.now(timezone.utc), "active": True}
-    db["ml_recommendation_models"].replace_one({"_id": "active"}, document, upsert=True)
+    trained_at = datetime.now(timezone.utc)
+    history = {"_id": version, "version": version, "features": list(FEATURES),
+               "weights": weights, "metrics": metrics, "samples": len(rows),
+               "positive": dataset["positive"], "negative": dataset["negative"],
+               "trainedAt": trained_at, "active": False}
+    db["ml_recommendation_models"].insert_one(history)
+    active = {**history, "_id": "active", "active": True}
+    db["ml_recommendation_models"].replace_one({"_id": "active"}, active, upsert=True)
     return {"published": True, "version": version, "metrics": metrics,
             "samples": len(rows), "positive": dataset["positive"], "negative": dataset["negative"]}
 
