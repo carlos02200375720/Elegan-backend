@@ -1,10 +1,14 @@
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 
 from backend.modelo.productos import ProductoActualizar, ProductoCrear
 from backend.middleware.autorizacion import requerir_administrador
 from backend.rutas.autenticacion import obtener_db
 from backend.logica.autenticacion import verificar_token
 from backend.logica.recomendaciones import obtener_recomendaciones
+from backend.logica.vistas_productos import registrar_vista_producto
 from backend.logica.tareas_multimedia import procesar_tareas_multimedia
 from backend.logica.productos import (
     actualizar_producto,
@@ -25,6 +29,14 @@ router_admin_productos = APIRouter(
 )
 
 
+class DatosVistaProducto(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    event_id: str = Field(alias="eventId", min_length=1, max_length=128)
+    visitor_id: str | None = Field(default=None, alias="visitorId", max_length=128)
+    source: Literal["home", "catalog", "detail"] = "detail"
+
+
 @router_movil_productos.get("")
 def listar_productos_movil(
     limit: int = Query(default=50, ge=1, le=100),
@@ -42,10 +54,33 @@ def listar_productos_movil(
 
 
 
+@router_movil_productos.post("/{product_id}/view")
+def registrar_vista_producto_movil(
+    product_id: str,
+    datos: DatosVistaProducto,
+    authorization: str | None = Header(default=None),
+    db=Depends(obtener_db),
+):
+    user = None
+    if authorization:
+        if not authorization.startswith("Bearer ") or not authorization[7:].strip():
+            raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
+        user = verificar_token(authorization[7:].strip(), db, "movil")
+    return registrar_vista_producto(
+        db,
+        product_id=product_id,
+        event_id=datos.event_id,
+        user=user,
+        visitor_id=datos.visitor_id,
+        source=datos.source,
+    )
+
+
 @router_movil_productos.get("/{product_id}/recommended")
 def recomendar_productos_movil(
     product_id: str,
     limit: int = Query(default=12, ge=1, le=30),
+    visitor_id: str | None = Query(default=None, alias="visitorId", max_length=128),
     authorization: str | None = Header(default=None),
     db=Depends(obtener_db),
 ):
@@ -55,7 +90,8 @@ def recomendar_productos_movil(
             raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
         user = verificar_token(authorization[7:].strip(), db, "movil")
     return recomendar_productos(
-        db, product_id, limit, user_id=str(user["_id"]) if user else None
+        db, product_id, limit, user_id=str(user["_id"]) if user else None,
+        visitor_id=visitor_id,
     )
 
 
@@ -64,6 +100,7 @@ def recomendaciones_movil(
     placement: str = Query(default="home", pattern="^(home|catalog)$"),
     limit: int = Query(default=12, ge=1, le=30),
     category: str | None = Query(default=None, max_length=120),
+    visitor_id: str | None = Query(default=None, alias="visitorId", max_length=128),
     authorization: str | None = Header(default=None),
     db=Depends(obtener_db),
 ):
@@ -75,6 +112,7 @@ def recomendaciones_movil(
     return obtener_recomendaciones(
         db,
         user_id=str(user["_id"]) if user else None,
+        visitor_id=visitor_id,
         limite=limit,
         ubicacion=placement,
         categoria=category,
