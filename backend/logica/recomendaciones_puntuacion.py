@@ -68,7 +68,7 @@ def puntuar_y_seleccionar(
     category_counts: Counter[str] = Counter()
     for _, product in scored:
         cat = str(product.get("category") or "").strip()
-        if cat and category_counts[cat] >= 3:
+        if not categoria and cat and category_counts[cat] >= 3:
             continue
         selected.append(product)
         if cat:
