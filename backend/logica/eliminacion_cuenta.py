@@ -96,6 +96,8 @@ def eliminar_cuenta_cliente(db: Any, user: dict) -> dict:
         "publication_shares",
         "comments",
         "supportMessages",
+        "learning_events",
+        "product_views",
     )
     for collection_name in colecciones_usuario:
         db[collection_name].delete_many({"userId": user_id})
