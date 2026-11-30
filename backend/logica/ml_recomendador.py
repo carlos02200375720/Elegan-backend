@@ -192,7 +192,7 @@ def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
 
 
 def reordenar_con_modelo(db: Any, products: list[dict], affinity: dict,
-                         reference_prices: list[float]) -> tuple[list[dict], str | None]:
+                         reference_prices: list[float], placement: str = "home") -> tuple[list[dict], str | None]:
     model = db["ml_recommendation_models"].find_one({"_id": "active", "active": True})
     if not model or len(model.get("weights", [])) != len(FEATURES):
         return products, None
@@ -206,4 +206,15 @@ def reordenar_con_modelo(db: Any, products: list[dict], affinity: dict,
         score = _sigmoid(sum(w*v for w, v in zip(weights, vector)))
         scored.append((score, product))
     scored.sort(key=lambda pair: pair[0], reverse=True)
-    return [item for _, item in scored], str(model.get("version") or "unknown")
+    ordered = [item for _, item in scored]
+    day = now.strftime("%Y-%m-%d")
+    categories = {str(item.get("category") or "") for item in ordered if item.get("category")}
+    db["ml_recommendation_monitoring"].update_one(
+        {"_id": day},
+        {"$inc": {"requests": 1, "recommendedItems": len(ordered),
+                  "categorySlots": len(categories)},
+         "$setOnInsert": {"date": day, "modelVersion": str(model.get("version") or "unknown")},
+         "$set": {"lastObservedAt": now}},
+        upsert=True,
+    )
+    return ordered, str(model.get("version") or "unknown")
