@@ -23,9 +23,17 @@ def estado_modelo_ml(db=Depends(obtener_db)):
     monitoreo = db["ml_recommendation_monitoring"].find_one(
         {"_id": hoy}, {"_id": 0}
     ) or {}
+    feedback = list(db["ml_recommendation_feedback"].find(
+        {"date": hoy}, {"_id": 0, "date": 1, "modelVersion": 1,
+                        "impressions": 1, "clicks": 1}
+    ))
+    for item in feedback:
+        impressions = int(item.get("impressions") or 0)
+        item["ctr"] = round(int(item.get("clicks") or 0) / impressions, 4) if impressions else 0.0
     return {
         "modelAvailable": modelo is not None,
         "model": modelo,
         "monitoring": monitoreo,
+        "feedbackByVersion": feedback,
         "trainingMode": "external_job",
     }
