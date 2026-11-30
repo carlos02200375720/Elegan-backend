@@ -59,7 +59,7 @@ def _liberar_transferencias_vencidas(db: Any) -> None:
                 {"$set": {
                     "paymentStatus": "expired", "status": "cancelado",
                     "inventoryReserved": False, "reservationStatus": "released",
-                    "updatedAt": now,
+                    "inventoryReleasedAt": now, "updatedAt": now,
                 }},
                 session=session,
             )
@@ -152,21 +152,47 @@ def adjuntar_comprobante(db: Any, user: dict, order_id: str, proof_object_name: 
 
 
 def revisar_pago_transferencia(db: Any, order_id: str, approved: bool, note: str = "") -> dict:
-    order = db[ORDENES].find_one({"_id": order_id})
-    if order is None:
-        raise HTTPException(status_code=404, detail="ORDER_NOT_FOUND")
-    if order.get("status") == "cancelado":
-        raise HTTPException(status_code=409, detail="ORDER_CANCELLED")
-    if order.get("paymentMethod") != "bank_transfer" or order.get("paymentStatus") != "proof_submitted":
-        raise HTTPException(status_code=409, detail="PAYMENT_NOT_REVIEWABLE")
     now = datetime.now(timezone.utc)
-    update = {"paymentStatus": "verified" if approved else "proof_rejected",
-              "status": "confirmado" if approved else "comprobante_rechazado",
-              "paymentReviewedAt": now, "paymentReviewNote": str(note or "")[:500], "updatedAt": now}
-    result = db[ORDENES].update_one(
-        {"_id": order_id, "paymentStatus": "proof_submitted", "inventoryReserved": True},
-        {"$set": update},
-    )
-    if not result.modified_count:
-        raise HTTPException(status_code=409, detail="PAYMENT_NOT_REVIEWABLE")
-    return {"success": True, "paymentStatus": update["paymentStatus"], "status": update["status"]}
+
+    def ejecutar(session: Any) -> dict:
+        order = db[ORDENES].find_one({"_id": order_id}, session=session)
+        if order is None:
+            raise HTTPException(status_code=404, detail="ORDER_NOT_FOUND")
+        if order.get("status") == "cancelado":
+            raise HTTPException(status_code=409, detail="ORDER_CANCELLED")
+        if (
+            order.get("paymentMethod") != "bank_transfer"
+            or order.get("paymentStatus") != "proof_submitted"
+            or order.get("status") != "pendiente_validacion"
+            or order.get("inventoryReserved") is not True
+        ):
+            raise HTTPException(status_code=409, detail="PAYMENT_NOT_REVIEWABLE")
+
+        update = {
+            "paymentStatus": "verified" if approved else "proof_rejected",
+            "status": "confirmado" if approved else "comprobante_rechazado",
+            "paymentReviewedAt": now,
+            "paymentReviewNote": str(note or "")[:500],
+            "updatedAt": now,
+        }
+        result = db[ORDENES].update_one(
+            {
+                "_id": order_id,
+                "paymentMethod": "bank_transfer",
+                "paymentStatus": "proof_submitted",
+                "status": "pendiente_validacion",
+                "inventoryReserved": True,
+            },
+            {"$set": update},
+            session=session,
+        )
+        if not result.modified_count:
+            raise HTTPException(status_code=409, detail="PAYMENT_NOT_REVIEWABLE")
+        return {
+            "success": True,
+            "paymentStatus": update["paymentStatus"],
+            "status": update["status"],
+        }
+
+    with db.client.start_session() as session:
+        return session.with_transaction(ejecutar)
