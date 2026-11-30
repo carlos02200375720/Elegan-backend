@@ -19,7 +19,7 @@ router_eventos = APIRouter()
 COLECCIONES_EVENTOS = {
     "products", "store_categories", "announcements", "legal_documents",
     "orders", "cart", "supportMessages", "comments", "likes", "guardadas",
-    "publication_shares", "coupons", "bank_accounts", "cash_on_delivery",
+    "publication_shares", "coupons", "bank_accounts", "cash_on_delivery", "user_presence",
     "blocked_users", "comment_reports", "usuarios", "super-admins",
 }
 COLECCIONES_PUBLICAS_MOVIL = {
