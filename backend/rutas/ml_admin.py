@@ -23,6 +23,10 @@ def estado_modelo_ml(db=Depends(obtener_db)):
     monitoreo = db["ml_recommendation_monitoring"].find_one(
         {"_id": hoy}, {"_id": 0}
     ) or {}
+    requests = int(monitoreo.get("requests") or 0)
+    monitoreo["averageCategoriesPerResponse"] = round(
+        int(monitoreo.get("categorySlots") or 0) / requests, 3
+    ) if requests else 0.0
     feedback = list(db["ml_recommendation_feedback"].find(
         {"date": hoy}, {"_id": 0, "date": 1, "modelVersion": 1,
                         "impressions": 1, "clicks": 1}
