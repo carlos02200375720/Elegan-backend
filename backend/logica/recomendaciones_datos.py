@@ -52,3 +52,21 @@ def _conteos(db: Any, coleccion: str, ids: list[str], desde: datetime) -> dict[s
         {"$group": {"_id": "$productId", "count": {"$sum": 1}}},
     ])
     return {str(row["_id"]): int(row["count"]) for row in rows}
+
+
+
+def _candidatos_por_categoria(db: Any, categorias: list[str], limite: int = 250) -> list[str]:
+    categorias = [str(value).strip() for value in categorias if str(value).strip()]
+    if not categorias:
+        return []
+    return [
+        str(item["_id"])
+        for item in db["products"].find(
+            {
+                "isActive": True,
+                "stock": {"$gt": 0},
+                "category": {"$in": categorias},
+            },
+            {"_id": 1},
+        ).sort("updatedAt", DESCENDING).limit(limite)
+    ]
