@@ -6,7 +6,7 @@ import sys
 from pymongo import MongoClient
 
 from backend.configuracion import settings
-from backend.logica.ml_recomendador import entrenar_y_publicar
+from backend.logica.ml_modelo import entrenar_y_publicar
 
 
 def main() -> int:
