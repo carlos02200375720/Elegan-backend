@@ -16,6 +16,15 @@ class EventosAprendizajeTest(unittest.TestCase):
         self.assertEqual(evento.event_type, "product_view")
         self.assertEqual(evento.product_id, "producto-1")
 
+    def test_acepta_version_de_modelo_en_eventos_de_recomendacion(self):
+        evento = EventoAprendizaje.model_validate({
+            "eventId": "evt-3234567890123456",
+            "eventType": "recommendation_impression",
+            "productId": "producto-1",
+            "modelVersion": "20261130-abc12345",
+        })
+        self.assertEqual(evento.model_version, "20261130-abc12345")
+
     def test_rechaza_evento_comercial_no_autorizado_desde_cliente(self):
         with self.assertRaises(ValidationError):
             EventoAprendizaje.model_validate({
