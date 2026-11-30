@@ -13,7 +13,7 @@ from typing import Any
 
 from backend.logica.ml_fuentes import obtener_eventos_interacciones, obtener_pedidos_verificados
 
-FEATURES = ("bias", "sales", "engagement", "category_affinity", "price_fit", "freshness", "featured")
+FEATURES = ("bias", "sales", "engagement", "category_affinity", "price_fit", "freshness", "featured", "placement_home", "placement_catalog", "placement_detail")
 POSITIVE_EVENTS = {"recommendation_click", "product_view", "like", "save", "share", "add_to_cart"}
 NEGATIVE_EVENTS = {"recommendation_impression"}
 
@@ -34,7 +34,7 @@ def _identity(event: dict, links: dict | None = None) -> str | None:
 
 
 def _features(product: dict, sales: dict, engagement: dict, affinity: dict,
-              reference_price: float, now: datetime) -> list[float]:
+              reference_price: float, now: datetime, placement: str = "home") -> list[float]:
     product_id = str(product.get("_id") or product.get("productId") or "")
     category = str(product.get("category") or "")
     try:
@@ -52,7 +52,10 @@ def _features(product: dict, sales: dict, engagement: dict, affinity: dict,
     return [1.0, math.log1p(max(0, sales.get(product_id, 0))),
             math.log1p(max(0, engagement.get(product_id, 0))),
             math.log1p(max(0, affinity.get(category, 0))), fit,
-            max(0.0, 1.0-age/90.0), 1.0 if product.get("isFeatured") else 0.0]
+            max(0.0, 1.0-age/90.0), 1.0 if product.get("isFeatured") else 0.0,
+            1.0 if placement == "home" else 0.0,
+            1.0 if placement == "catalog" else 0.0,
+            1.0 if placement == "detail" else 0.0]
 
 
 def _global_stats(db: Any) -> tuple[dict, dict]:
@@ -140,7 +143,8 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             continue
         seen.add(key)
         reference = median(user_prices[identity]) if user_prices[identity] else 0.0
-        vector = _features(product, sales, engagement, category_counts[identity], reference, now)
+        vector = _features(product, sales, engagement, category_counts[identity], reference, now,
+                           str(event.get("placement") or "home"))
         rows.append({"features": vector, "label": label, "at": event["receivedAt"],
                      "productId": product_id, "category": str(product.get("category") or "")})
     for order in orders:
