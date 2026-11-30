@@ -1,8 +1,10 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 
 from backend.modelo.productos import ProductoActualizar, ProductoCrear
 from backend.middleware.autorizacion import requerir_administrador
 from backend.rutas.autenticacion import obtener_db
+from backend.logica.autenticacion import verificar_token
+from backend.logica.recomendaciones import obtener_recomendaciones
 from backend.logica.tareas_multimedia import procesar_tareas_multimedia
 from backend.logica.productos import (
     actualizar_producto,
@@ -47,6 +49,28 @@ def recomendar_productos_movil(
     db=Depends(obtener_db),
 ):
     return recomendar_productos(db, product_id, limit)
+
+
+@router_movil_productos.get("/recommendations")
+def recomendaciones_movil(
+    placement: str = Query(default="home", pattern="^(home|catalog)$"),
+    limit: int = Query(default=12, ge=1, le=30),
+    category: str | None = Query(default=None, max_length=120),
+    authorization: str | None = Header(default=None),
+    db=Depends(obtener_db),
+):
+    user = None
+    if authorization:
+        if not authorization.startswith("Bearer ") or not authorization[7:].strip():
+            raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
+        user = verificar_token(authorization[7:].strip(), db, "movil")
+    return obtener_recomendaciones(
+        db,
+        user_id=str(user["_id"]) if user else None,
+        limite=limit,
+        ubicacion=placement,
+        categoria=category,
+    )
 
 
 @router_movil_productos.get("/{product_id}")
