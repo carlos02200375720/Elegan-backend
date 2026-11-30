@@ -133,6 +133,15 @@ def obtener_recomendaciones(
         return {"items": [], "strategy": "personalizada" if user_id else "popularidad", "placement": ubicacion}
 
     ids = [str(item["_id"]) for item in products]
+    historical_products = {}
+    if user_id:
+        historical_products = {
+            str(item["_id"]): item
+            for item in db["products"].find(
+                {"_id": {"$in": list(candidatos_ids)}},
+                {"category": 1, "price": 1},
+            )
+        }
     likes_global = _conteos(db, "likes", ids, desde_interacciones)
     saves_global = _conteos(db, "guardadas", ids, desde_interacciones)
     shares_global = _conteos(db, "publication_shares", ids, desde_interacciones)
@@ -146,7 +155,7 @@ def obtener_recomendaciones(
             reciente = isinstance(created, datetime) and created >= ahora - timedelta(days=30)
             for item in order.get("items", []):
                 product_id = str(item.get("productId") or "")
-                product = next((p for p in products if str(p["_id"]) == product_id), None)
+                product = historical_products.get(product_id)
                 if product:
                     cat = str(product.get("category") or "").strip()
                     if cat:
