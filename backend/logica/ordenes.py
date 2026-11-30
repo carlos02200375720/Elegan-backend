@@ -122,3 +122,134 @@ def actualizar_estado_orden(db: Any, order_id: str, status: str) -> dict:
 
     with db.client.start_session() as session:
         return session.with_transaction(ejecutar)
+
+def obtener_resumen_productos_vendidos(db: Any, limite: int = 10) -> dict:
+    """Ranking histórico de productos en órdenes con pago válido, excluyendo cancelaciones."""
+    pipeline = [
+        {
+            "$match": {
+                "status": {"$in": ["confirmado", "en_proceso", "enviado", "entregado"]},
+                "$or": [
+                    {"paymentMethod": "bank_transfer", "paymentStatus": "verified"},
+                    {"paymentMethod": "cash_on_delivery", "status": "entregado"},
+                ],
+            }
+        },
+        {
+            "$facet": {
+                "topProducts": [
+                    {"$unwind": "$items"},
+                    {
+                        "$group": {
+                            "_id": "$items.productId",
+                            "name": {"$first": "$items.name"},
+                            "unitsSold": {
+                                "$sum": {
+                                    "$convert": {
+                                        "input": "$items.quantity",
+                                        "to": "int",
+                                        "onError": 0,
+                                        "onNull": 0,
+                                    }
+                                }
+                            },
+                            "productValue": {
+                                "$sum": {
+                                    "$multiply": [
+                                        {
+                                            "$convert": {
+                                                "input": "$items.priceDOP",
+                                                "to": "long",
+                                                "onError": 0,
+                                                "onNull": 0,
+                                            }
+                                        },
+                                        {
+                                            "$convert": {
+                                                "input": "$items.quantity",
+                                                "to": "long",
+                                                "onError": 0,
+                                                "onNull": 0,
+                                            }
+                                        },
+                                    ]
+                                }
+                            },
+                            "orderIds": {"$addToSet": "$_id"},
+                        }
+                    },
+                    {"$sort": {"unitsSold": -1, "productValue": -1, "_id": 1}},
+                    {"$limit": limite},
+                    {
+                        "$project": {
+                            "_id": 0,
+                            "productId": {"$toString": "$_id"},
+                            "name": {"$ifNull": ["$name", "Producto eliminado"]},
+                            "unitsSold": 1,
+                            "ordersCount": {"$size": "$orderIds"},
+                            "productValue": 1,
+                        }
+                    },
+                ],
+                "totals": [
+                    {"$unwind": "$items"},
+                    {
+                        "$group": {
+                            "_id": None,
+                            "orderIds": {"$addToSet": "$_id"},
+                            "unitsSold": {
+                                "$sum": {
+                                    "$convert": {
+                                        "input": "$items.quantity",
+                                        "to": "int",
+                                        "onError": 0,
+                                        "onNull": 0,
+                                    }
+                                }
+                            },
+                            "productValue": {
+                                "$sum": {
+                                    "$multiply": [
+                                        {
+                                            "$convert": {
+                                                "input": "$items.priceDOP",
+                                                "to": "long",
+                                                "onError": 0,
+                                                "onNull": 0,
+                                            }
+                                        },
+                                        {
+                                            "$convert": {
+                                                "input": "$items.quantity",
+                                                "to": "long",
+                                                "onError": 0,
+                                                "onNull": 0,
+                                            }
+                                        },
+                                    ]
+                                }
+                            },
+                        }
+                    },
+                    {
+                        "$project": {
+                            "_id": 0,
+                            "ordersCount": {"$size": "$orderIds"},
+                            "unitsSold": 1,
+                            "productValue": 1,
+                        }
+                    },
+                ],
+            }
+        },
+    ]
+    result = list(coleccion_ordenes(db).aggregate(pipeline, allowDiskUse=True))
+    resumen = result[0] if result else {}
+    totals = (resumen.get("totals") or [{}])[0]
+    return {
+        "topProducts": resumen.get("topProducts", []),
+        "ordersCount": int(totals.get("ordersCount") or 0),
+        "unitsSold": int(totals.get("unitsSold") or 0),
+        "productValue": int(totals.get("productValue") or 0),
+        "measuredAt": datetime.now(timezone.utc).isoformat(),
+    }
