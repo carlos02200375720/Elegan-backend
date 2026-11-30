@@ -114,14 +114,19 @@ def registrar_lote_eventos_aprendizaje(
             misma_identidad = (
                 existente is not None
                 and existente.get("eventType") == tipo
-                and existente.get("userId") == user_id
-                and existente.get("visitorIdHash") == (
-                    visitor_hash
-                )
                 and existente.get("productId") == product_id
+                and (
+                    (user_id and existente.get("userId") == user_id)
+                    or (visitor_hash and existente.get("visitorIdHash") == visitor_hash)
+                )
             )
             if not misma_identidad:
                 raise HTTPException(status_code=409, detail="EVENT_ID_CONFLICT")
+            if user_id and visitor_hash and not existente.get("userId"):
+                coleccion.update_one(
+                    {"eventId": documento["eventId"], "visitorIdHash": visitor_hash},
+                    {"$set": {"userId": user_id}},
+                )
             duplicados += 1
 
     return {
