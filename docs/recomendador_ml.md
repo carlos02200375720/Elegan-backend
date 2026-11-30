@@ -10,7 +10,7 @@
 
 ## Preparación y etiquetas
 
-El dataset se construye bajo demanda, con lectura limitada y orden temporal. Los positivos son clics en recomendaciones, likes, guardados, compartidos y añadidos al carrito; las compras verificadas se agregan desde `orders`. Las impresiones de recomendaciones sin una acción positiva en la misma sesión/producto se usan como negativos débiles. No se convierten las búsquedas, vistas generales ni impresiones de catálogo en negativos.
+El dataset se construye bajo demanda, con lectura limitada y orden temporal. Los positivos se construyen combinando clics en recomendaciones y las colecciones comerciales existentes `likes`, `guardadas`, `publication_shares`, `cart` y `product_views`; las compras verificadas se agregan desde `orders`. Las impresiones de recomendaciones sin una acción positiva en la misma sesión/producto se usan como negativos débiles. No se convierten las búsquedas, vistas generales ni impresiones de catálogo en negativos.
 
 Se deduplican eventos por `eventId` y compras por pedido/producto. Se descartan eventos sin identidad o sin producto existente. Los visitantes se unen a cuentas mediante el hash de identidad, sin guardar el `visitorId` original en MongoDB.
 
@@ -22,7 +22,7 @@ El entrenamiento no corre en el arranque de FastAPI ni bloquea las peticiones. E
 python scripts/entrenar_recomendador_ml.py
 ```
 
-Necesita `MONGODB_URI` y `MONGODB_DATABASE`. El proceso crea un corte temporal 80/20, entrena una regresión logística ligera en Python estándar y calcula accuracy, precision y recall. No publica el modelo si faltan al menos 20 ejemplos de cada clase, si el corte temporal no contiene ambas clases o si no supera la barrera mínima de evaluación. Una publicación reemplaza atómicamente el documento activo; la versión anterior deja de servirse.
+Necesita `MONGODB_URI` y `MONGODB_DATABASE`. El proceso crea un corte temporal 80/20, entrena una regresión logística ligera en Python estándar y calcula accuracy, precision, recall, cobertura de productos respecto al catálogo activo y diversidad de categorías. No publica el modelo si faltan al menos 20 ejemplos de cada clase, si el corte temporal no contiene ambas clases o si no supera la barrera mínima de evaluación. Una publicación reemplaza atómicamente el documento activo; la versión anterior deja de servirse.
 
 No se requiere Redis, un servicio adicional ni una dependencia de ML pesada para esta primera versión. El entrenamiento debe ejecutarse fuera de las instancias HTTP y en horario de baja carga.
 
