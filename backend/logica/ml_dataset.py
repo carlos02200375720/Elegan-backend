@@ -141,7 +141,8 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         seen.add(key)
         reference = median(user_prices[identity]) if user_prices[identity] else 0.0
         vector = _features(product, sales, engagement, category_counts[identity], reference, now)
-        rows.append({"features": vector, "label": label, "at": event["receivedAt"]})
+        rows.append({"features": vector, "label": label, "at": event["receivedAt"],
+                     "productId": product_id, "category": str(product.get("category") or "")})
     for order in orders:
         identity = "u:" + str(order.get("userId") or "")
         if identity == "u:":
@@ -158,9 +159,11 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             reference = median(user_prices[identity]) if user_prices[identity] else 0.0
             rows.append({"features": _features(product, sales, engagement,
                 category_counts[identity], reference, now), "label": 1,
-                "at": _utc(order.get("createdAt"))})
+                "at": _utc(order.get("createdAt")), "productId": product_id,
+                "category": str(product.get("category") or "")})
     rows.sort(key=lambda row: _utc(row["at"]))
     return {"rows": rows, "positive": sum(r["label"] == 1 for r in rows),
-            "negative": sum(r["label"] == 0 for r in rows)}
+            "negative": sum(r["label"] == 0 for r in rows),
+            "catalogCount": db["products"].count_documents({"isActive": True})}
 
 
