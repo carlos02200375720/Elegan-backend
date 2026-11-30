@@ -106,13 +106,15 @@ def obtener_recomendaciones(
     if not candidatos_ids:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
-    historical_products, preferred_categories = _historial_y_categorias(
-        db,
-        candidatos_ids,
-        [(likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)],
-        compras_usuario,
-    )
-    candidatos_ids.update(_candidatos_por_categoria(db, preferred_categories, 250))
+    historical_products = {}
+    if user_id or visitor_id:
+        historical_products, preferred_categories = _historial_y_categorias(
+            db,
+            candidatos_ids,
+            [(likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)],
+            compras_usuario,
+        )
+        candidatos_ids.update(_candidatos_por_categoria(db, preferred_categories, 250))
     if categoria:
         candidatos_ids.update(_candidatos_por_categoria(db, [categoria], 250))
 
