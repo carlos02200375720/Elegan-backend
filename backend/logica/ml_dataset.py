@@ -5,6 +5,7 @@ operativa independiente y publica una versión completa mediante un único docum
 """
 from __future__ import annotations
 
+import hashlib
 import math
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -12,7 +13,7 @@ from statistics import median
 from typing import Any
 
 FEATURES = ("bias", "sales", "engagement", "category_affinity", "price_fit", "freshness", "featured")
-POSITIVE_EVENTS = {"recommendation_click", "like", "save", "share", "add_to_cart"}
+POSITIVE_EVENTS = {"recommendation_click", "product_view", "like", "save", "share", "add_to_cart"}
 NEGATIVE_EVENTS = {"recommendation_impression"}
 VALID_ORDER_STATES = {"confirmado", "en_proceso", "enviado", "entregado"}
 
@@ -58,6 +59,40 @@ def _global_stats(db: Any) -> tuple[dict, dict]:
     return sales, engagement
 
 
+def _eventos_interacciones(db: Any, limite: int) -> list[dict]:
+    """Adapta interacciones comerciales existentes al formato común del dataset."""
+    fuentes = (
+        ("likes", "like"),
+        ("guardadas", "save"),
+        ("publication_shares", "share"),
+        ("cart", "add_to_cart"),
+        ("product_views", "product_view"),
+    )
+    eventos = []
+    for coleccion, tipo in fuentes:
+        cursor = db[coleccion].find(
+            {"productId": {"$exists": True}},
+            {"userId": 1, "visitorId": 1, "visitorIdHash": 1,
+             "productId": 1, "createdAt": 1, "updatedAt": 1},
+        ).sort("createdAt", -1).limit(limite)
+        for row in cursor:
+            visitor_hash = row.get("visitorIdHash")
+            if not visitor_hash and row.get("visitorId"):
+                visitor_hash = hashlib.sha256(
+                    str(row["visitorId"]).encode("utf-8")
+                ).hexdigest()
+            eventos.append({
+                "eventId": f"{coleccion}:{row['_id']}",
+                "eventType": tipo,
+                "userId": row.get("userId"),
+                "visitorIdHash": visitor_hash,
+                "productId": str(row.get("productId") or ""),
+                "sessionId": None,
+                "receivedAt": row.get("createdAt") or row.get("updatedAt"),
+            })
+    return eventos
+
+
 def construir_dataset(db: Any, limite: int = 100000) -> dict:
     """Crea etiquetas sin aceptar compras reportadas por el dispositivo."""
     now = datetime.now(timezone.utc)
@@ -66,6 +101,9 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         {"eventId": 1, "eventType": 1, "userId": 1, "visitorIdHash": 1,
          "productId": 1, "sessionId": 1, "receivedAt": 1},
     ).sort("receivedAt", 1).limit(max(1000, min(200000, limite))))
+    events.extend(_eventos_interacciones(db, max(1000, min(50000, limite // 5))))
+    events = [event for event in events if event.get("receivedAt") is None or isinstance(event.get("receivedAt"), datetime)]
+    events.sort(key=lambda event: event.get("receivedAt") or now)
     positive_keys = set()
     for event in events:
         if event.get("eventType") in POSITIVE_EVENTS:
@@ -102,9 +140,12 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         label = 1 if kind in POSITIVE_EVENTS else 0 if kind in NEGATIVE_EVENTS else None
         if label is None:
             continue
-        if label == 0 and (identity, product_id, event.get("sessionId")) in positive_keys:
+        if label == 0 and (
+            (identity, product_id, event.get("sessionId")) in positive_keys
+            or (identity, product_id, None) in positive_keys
+        ):
             continue
-        key = (event.get("eventId"), label)
+        key = (identity, product_id, kind) if label == 1 else (event.get("eventId"), label)
         if key in seen:
             continue
         seen.add(key)
