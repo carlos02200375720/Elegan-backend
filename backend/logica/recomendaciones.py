@@ -109,7 +109,7 @@ def obtener_recomendaciones(
 
     ids = [str(item["_id"]) for item in products]
     historical_products = {}
-    if user_id:
+    if user_id or visitor_id:
         historical_products = {
             str(item["_id"]): item
             for item in db["products"].find(
@@ -142,6 +142,7 @@ def obtener_recomendaciones(
                         pass
                 if reciente:
                     vistos_comprados_recientes.add(product_id)
+    if user_id or visitor_id:
         for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)):
             for event in source:
                 product_id = str(event.get("productId") or "")
