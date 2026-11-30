@@ -1,0 +1,50 @@
+import unittest
+
+from pydantic import ValidationError
+
+from backend.modelo.eventos_aprendizaje import EventoAprendizaje, LoteEventosAprendizaje
+
+
+class EventosAprendizajeTest(unittest.TestCase):
+    def test_acepta_evento_de_producto_con_campos_permitidos(self):
+        evento = EventoAprendizaje.model_validate({
+            "eventId": "evt-1234567890123456",
+            "eventType": "product_view",
+            "productId": "producto-1",
+            "placement": "detail",
+        })
+        self.assertEqual(evento.event_type, "product_view")
+        self.assertEqual(evento.product_id, "producto-1")
+
+    def test_rechaza_evento_comercial_no_autorizado_desde_cliente(self):
+        with self.assertRaises(ValidationError):
+            EventoAprendizaje.model_validate({
+                "eventId": "evt-1234567890123456",
+                "eventType": "purchase",
+                "productId": "producto-1",
+            })
+
+    def test_rechaza_datos_personales_o_campos_no_permitidos(self):
+        with self.assertRaises(ValidationError):
+            EventoAprendizaje.model_validate({
+                "eventId": "evt-1234567890123456",
+                "eventType": "search",
+                "rawQuery": "texto libre del usuario",
+            })
+
+    def test_lote_limita_cantidad_de_eventos(self):
+        with self.assertRaises(ValidationError):
+            LoteEventosAprendizaje.model_validate({
+                "visitorId": "visitor-123456",
+                "events": [
+                    {
+                        "eventId": f"evt-{index:016d}",
+                        "eventType": "search",
+                    }
+                    for index in range(51)
+                ],
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()
