@@ -17,6 +17,13 @@ EVENTOS_CON_PRODUCTO = {
 
 def inicializar_indices_eventos_aprendizaje(db: Any) -> None:
     eventos = db[COLECCION_EVENTOS_APRENDIZAJE]
+    db["learning_identity_links"].create_index(
+        [("visitorIdHash", ASCENDING)], unique=True,
+        name="uq_learning_identity_visitor_hash",
+    )
+    db["learning_identity_links"].create_index(
+        [("userId", ASCENDING)], name="idx_learning_identity_user",
+    )
     eventos.create_index(
         [("eventId", ASCENDING)], unique=True,
         name="uq_learning_events_event_id",
@@ -62,6 +69,17 @@ def registrar_lote_eventos_aprendizaje(
         eventos_preparados.append((evento, tipo, product_id))
 
     ahora = datetime.now(timezone.utc)
+    visitor_hash = hashlib.sha256(visitor_id.encode("utf-8")).hexdigest() if visitor_id else None
+    if user_id and visitor_hash:
+        links = db["learning_identity_links"]
+        links.update_one(
+            {"visitorIdHash": visitor_hash},
+            {"$setOnInsert": {"visitorIdHash": visitor_hash, "userId": user_id, "linkedAt": ahora}},
+            upsert=True,
+        )
+        enlace = links.find_one({"visitorIdHash": visitor_hash}, {"userId": 1})
+        if enlace and enlace.get("userId") != user_id:
+            raise HTTPException(status_code=409, detail="VISITOR_IDENTITY_CONFLICT")
     aceptados = 0
     duplicados = 0
     coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
@@ -75,8 +93,8 @@ def registrar_lote_eventos_aprendizaje(
         }
         if user_id:
             documento["userId"] = user_id
-        else:
-            documento["visitorIdHash"] = hashlib.sha256(visitor_id.encode("utf-8")).hexdigest()
+        if visitor_hash:
+            documento["visitorIdHash"] = visitor_hash
         for campo in (
             "productId", "categoryId", "sessionId", "placement",
             "source", "position", "resultCount", "queryLength",
@@ -98,7 +116,7 @@ def registrar_lote_eventos_aprendizaje(
                 and existente.get("eventType") == tipo
                 and existente.get("userId") == user_id
                 and existente.get("visitorIdHash") == (
-                    None if user_id else hashlib.sha256(visitor_id.encode("utf-8")).hexdigest()
+                    visitor_hash
                 )
                 and existente.get("productId") == product_id
             )
