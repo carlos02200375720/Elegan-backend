@@ -5,6 +5,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: elegan-backend-cloud-run-main
+  cancel-in-progress: true
+
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: us-east1
