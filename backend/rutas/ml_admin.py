@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends
 
 from backend.middleware.autorizacion import requerir_administrador
@@ -17,9 +19,7 @@ def estado_modelo_ml(db=Depends(obtener_db)):
         {"_id": 0, "version": 1, "trainedAt": 1, "metrics": 1,
          "samples": 1, "positive": 1, "negative": 1},
     )
-    hoy = __import__("datetime").datetime.now(
-        __import__("datetime").timezone.utc
-    ).strftime("%Y-%m-%d")
+    hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     monitoreo = db["ml_recommendation_monitoring"].find_one(
         {"_id": hoy}, {"_id": 0}
     ) or {}
