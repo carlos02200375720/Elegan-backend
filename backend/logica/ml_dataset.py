@@ -162,7 +162,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             seen.add(key)
             reference = median(user_prices[identity]) if user_prices[identity] else 0.0
             rows.append({"features": _features(product, sales, engagement,
-                category_counts[identity], reference, now), "label": 1,
+                category_counts[identity], reference, now, "purchase"), "label": 1,
                 "at": _utc(order.get("createdAt")), "productId": product_id,
                 "category": str(product.get("category") or "")})
     rows.sort(key=lambda row: _utc(row["at"]))
