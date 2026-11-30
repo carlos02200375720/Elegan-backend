@@ -97,7 +97,7 @@ def registrar_lote_eventos_aprendizaje(
             documento["visitorIdHash"] = visitor_hash
         for campo in (
             "productId", "categoryId", "sessionId", "placement",
-            "source", "position", "resultCount", "queryLength",
+            "source", "position", "resultCount", "queryLength", "modelVersion",
         ):
             valor = evento.get(campo)
             if valor is not None:
@@ -106,6 +106,16 @@ def registrar_lote_eventos_aprendizaje(
         try:
             coleccion.insert_one(documento)
             aceptados += 1
+            if tipo in {"recommendation_impression", "recommendation_click"} and documento.get("modelVersion"):
+                dia = ahora.strftime("%Y-%m-%d")
+                version = documento["modelVersion"]
+                campo = "impressions" if tipo == "recommendation_impression" else "clicks"
+                db["ml_recommendation_feedback"].update_one(
+                    {"_id": f"{dia}:{version}"},
+                    {"$inc": {campo: 1},
+                     "$setOnInsert": {"date": dia, "modelVersion": version}},
+                    upsert=True,
+                )
         except DuplicateKeyError:
             existente = coleccion.find_one(
                 {"eventId": documento["eventId"]},
