@@ -12,7 +12,7 @@ from pymongo import DESCENDING
 from backend.configuracion import settings
 from backend.conexión.mongodb import create_mongodb_client, get_database
 from backend.rutas.anuncios import router_admin_anuncios, router_movil_anuncios
-from backend.rutas.carrito import router_movil_carrito
+from backend.rutas.carrito import router_movil_carrito, router_admin_carrito
 from backend.rutas.autenticacion import router_admin, router_movil
 from backend.rutas.cuenta import router_movil_cuenta
 from backend.rutas.productos import router_admin_productos, router_movil_productos
@@ -222,6 +222,7 @@ app.include_router(router_admin_moderacion)
 app.include_router(router_movil_legal)
 app.include_router(router_admin_legal)
 app.include_router(router_movil_carrito)
+app.include_router(router_admin_carrito)
 app.include_router(router_movil_transferencia)
 app.include_router(router_movil_contraentrega)
 app.include_router(router_movil_checkout)
