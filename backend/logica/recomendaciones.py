@@ -6,6 +6,7 @@ from pymongo import DESCENDING
 
 from backend.logica.recomendaciones_datos import (
     ESTADOS_VENTA_VALIDOS,
+    _candidatos_por_categoria,
     _ids,
 )
 from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
@@ -104,6 +105,15 @@ def obtener_recomendaciones(
     if not candidatos_ids:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
+    historical_products = {}
+    if user_id or visitor_id:
+        historical_products = {
+            str(item["_id"]): item
+            for item in db["products"].find(
+                {"_id": {"$in": list(candidatos_ids)}},
+                {"category": 1, "price": 1},
+            )
+        }
         category_scores: Counter[str] = Counter()
         for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)):
             for event in source:
@@ -134,15 +144,6 @@ def obtener_recomendaciones(
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
     ids = [str(item["_id"]) for item in products]
-    historical_products = {}
-    if user_id or visitor_id:
-        historical_products = {
-            str(item["_id"]): item
-            for item in db["products"].find(
-                {"_id": {"$in": list(candidatos_ids)}},
-                {"category": 1, "price": 1},
-            )
-        }
     likes_global = metricas.get("likes", {})
     saves_global = metricas.get("saves", {})
     shares_global = metricas.get("shares", {})
