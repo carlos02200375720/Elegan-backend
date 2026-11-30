@@ -28,6 +28,7 @@ def obtener_recomendaciones(
     desde_ventas = ahora - timedelta(days=90)
     desde_interacciones = ahora - timedelta(days=45)
     exclusiones = {str(value).strip() for value in (excluir_ids or []) if str(value).strip()}
+    visitor_id = str(visitor_id or "").strip()[:128] or None
 
     ventas = _ventas_recientes(db, desde_ventas)
     candidatos_ids = set(ventas)
@@ -58,21 +59,30 @@ def obtener_recomendaciones(
         likes = list(db["likes"].find(
             {"userId": user_id, "createdAt": {"$gte": desde_interacciones}},
             {"productId": 1, "createdAt": 1},
-        ).limit(150))
+        ).sort("createdAt", DESCENDING).limit(150))
         guardados = list(db["guardadas"].find(
             {"userId": user_id}, {"productId": 1, "createdAt": 1}
-        ).limit(150))
+        ).sort("createdAt", DESCENDING).limit(150))
         compartidos = list(db["publication_shares"].find(
             {"userId": user_id, "createdAt": {"$gte": desde_interacciones}},
             {"productId": 1, "createdAt": 1},
-        ).limit(100))
+        ).sort("createdAt", DESCENDING).limit(100))
         carrito = list(db["cart"].find(
             {"userId": user_id}, {"productId": 1, "createdAt": 1}
-        ).limit(100))
+        ).sort("createdAt", DESCENDING).limit(100))
         vistas = list(db["product_views"].find(
             {"userId": user_id, "createdAt": {"$gte": ahora - timedelta(days=30)}},
             {"productId": 1, "createdAt": 1},
         ).sort("createdAt", DESCENDING).limit(200))
+        if visitor_id:
+            vistas.extend(list(db["product_views"].find(
+                {"visitorId": visitor_id, "createdAt": {"$gte": ahora - timedelta(days=30)}},
+                {"productId": 1, "createdAt": 1},
+            ).sort("createdAt", DESCENDING).limit(200)))
+            compartidos.extend(list(db["publication_shares"].find(
+                {"visitorId": visitor_id, "createdAt": {"$gte": desde_interacciones}},
+                {"productId": 1, "createdAt": 1},
+            ).sort("createdAt", DESCENDING).limit(100)))
         for source in (likes, guardados, compartidos, carrito, vistas):
             candidatos_ids.update(_ids(source))
         for order in compras_usuario:
@@ -174,7 +184,7 @@ def obtener_recomendaciones(
             + 0.25 * views_global.get(product_id, 0)
         )
         score = 7.0 * log1p(units) + 2.0 * log1p(engagement)
-        if user_id and cat:
+        if (user_id or visitor_id) and cat:
             score += min(24.0, 4.0 * log1p(afinidad_categoria.get(cat, 0)))
         if categoria and cat == categoria:
             score += 12.0
