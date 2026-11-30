@@ -51,7 +51,7 @@ Los eventos asociados a un producto requieren un `productId` que corresponda a u
 
 - No enviar nombres, correos, teléfonos, direcciones, tokens, mensajes, comprobantes ni texto libre de búsqueda.
 - Se registra la hora de recepción del servidor; no se confía en el reloj del dispositivo.
-- Los campos adicionales se rechazan. No se aceptan tipos comerciales que un cliente pudiera falsificar.
+- Los campos adicionales se rechazan. No se aceptan tipos comerciales que un cliente pudiera falsificar. El identificador de visitante se almacena como hash SHA-256, no en texto original.
 - Los eventos asociados a una cuenta se eliminan en el flujo de eliminación de cuenta.
 - No se configura TTL todavía: la retención debe definirse junto con la política de privacidad antes de borrar datos automáticamente.
 - Los eventos de compra y pago deben generarse desde operaciones confirmadas del backend y vincularse de forma idempotente; no se infieren de una notificación enviada por el cliente.
