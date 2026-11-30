@@ -32,6 +32,7 @@ from backend.rutas.usuario import router_admin_usuario, router_movil_usuario
 from backend.rutas.mensajes import router_admin_mensajes, router_movil_mensajes
 from backend.rutas.eventos import router_eventos, iniciar_observador_eventos, detener_observador_eventos
 from backend.rutas.eventos_aprendizaje import router_eventos_aprendizaje
+from backend.rutas.ml_admin import router_admin_ml
 from backend.rutas.media import router_admin_media, router_movil_media
 from backend.rutas.presencia import router_admin_presencia, router_movil_presencia
 from backend.logica.carrito import inicializar_indices_carrito
@@ -267,6 +268,7 @@ app.include_router(router_movil_mensajes)
 app.include_router(router_admin_mensajes)
 app.include_router(router_eventos)
 app.include_router(router_eventos_aprendizaje)
+app.include_router(router_admin_ml)
 app.include_router(router_movil_media)
 app.include_router(router_admin_media)
 app.include_router(router_movil_presencia)
