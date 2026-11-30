@@ -21,11 +21,11 @@ TipoEventoAprendizaje = Literal[
 class EventoAprendizaje(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
-    event_id: str = Field(alias="eventId", min_length=16, max_length=128)
+    event_id: str = Field(alias="eventId", min_length=16, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     event_type: TipoEventoAprendizaje = Field(alias="eventType")
     product_id: str | None = Field(default=None, alias="productId", max_length=128)
     category_id: str | None = Field(default=None, alias="categoryId", max_length=128)
-    session_id: str | None = Field(default=None, alias="sessionId", max_length=128)
+    session_id: str | None = Field(default=None, alias="sessionId", max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     placement: Literal["home", "catalog", "detail", "recommendations", "search"] | None = None
     source: Literal["direct", "recommendation", "category", "search", "share"] | None = None
     position: int | None = Field(default=None, ge=0, le=1000)
@@ -36,5 +36,5 @@ class EventoAprendizaje(BaseModel):
 class LoteEventosAprendizaje(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
-    visitor_id: str | None = Field(default=None, alias="visitorId", min_length=8, max_length=128)
+    visitor_id: str | None = Field(default=None, alias="visitorId", min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     events: list[EventoAprendizaje] = Field(min_length=1, max_length=50)
