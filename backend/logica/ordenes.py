@@ -123,18 +123,30 @@ def actualizar_estado_orden(db: Any, order_id: str, status: str) -> dict:
     with db.client.start_session() as session:
         return session.with_transaction(ejecutar)
 
-def obtener_resumen_productos_vendidos(db: Any, limite: int = 10) -> dict:
-    """Ranking histórico de productos en órdenes con pago válido, excluyendo cancelaciones."""
+def obtener_resumen_productos_vendidos(
+    db: Any,
+    limite: int = 10,
+    fecha_inicio: datetime | None = None,
+    fecha_fin_exclusiva: datetime | None = None,
+) -> dict:
+    """Ranking de productos vendidos en órdenes con pago válido dentro del período."""
+    filtro: dict[str, Any] = {
+        "status": {"$in": ["confirmado", "en_proceso", "enviado", "entregado"]},
+        "$or": [
+            {"paymentMethod": "bank_transfer", "paymentStatus": "verified"},
+            {"paymentMethod": "cash_on_delivery", "status": "entregado"},
+        ],
+    }
+    rango_fechas: dict[str, datetime] = {}
+    if fecha_inicio is not None:
+        rango_fechas["$gte"] = fecha_inicio
+    if fecha_fin_exclusiva is not None:
+        rango_fechas["$lt"] = fecha_fin_exclusiva
+    if rango_fechas:
+        filtro["createdAt"] = rango_fechas
+
     pipeline = [
-        {
-            "$match": {
-                "status": {"$in": ["confirmado", "en_proceso", "enviado", "entregado"]},
-                "$or": [
-                    {"paymentMethod": "bank_transfer", "paymentStatus": "verified"},
-                    {"paymentMethod": "cash_on_delivery", "status": "entregado"},
-                ],
-            }
-        },
+        {"$match": filtro},
         {
             "$facet": {
                 "topProducts": [
