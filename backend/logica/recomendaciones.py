@@ -3,7 +3,14 @@ from datetime import datetime, timedelta, timezone
 from math import log1p
 from typing import Any
 
-from backend.logica.recomendaciones_datos import _conteos, _ids, _ventas_recientes
+from pymongo import DESCENDING
+
+from backend.logica.recomendaciones_datos import (
+    ESTADOS_VENTA_VALIDOS,
+    _conteos,
+    _ids,
+    _ventas_recientes,
+)
 
 
 def obtener_recomendaciones(
@@ -155,6 +162,13 @@ def obtener_recomendaciones(
                 price = float(product.get("price", 0))
                 difference = abs(price - precio_referencia) / precio_referencia
                 score += 5.0 * max(0.0, 1.0 - min(difference, 1.0))
+            except (TypeError, ValueError):
+                pass
+        reviews = max(0, int(product.get("reviewCount") or 0))
+        if reviews > 0:
+            try:
+                rating = float(product.get("rating", 0))
+                score += max(-3.0, min(3.0, (rating - 3.5) * 2.0))
             except (TypeError, ValueError):
                 pass
         if product.get("isFeatured") is True:
