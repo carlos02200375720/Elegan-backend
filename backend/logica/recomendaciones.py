@@ -16,6 +16,7 @@ from backend.logica.recomendaciones_datos import (
 def obtener_recomendaciones(
     db: Any,
     user_id: str | None = None,
+    visitor_id: str | None = None,
     limite: int = 12,
     ubicacion: str = "home",
     categoria: str | None = None,
@@ -39,6 +40,7 @@ def obtener_recomendaciones(
     guardados: list[dict] = []
     compartidos: list[dict] = []
     carrito: list[dict] = []
+    vistas: list[dict] = []
     compras_usuario: list[dict] = []
     if user_id:
         filtro_ordenes = {
@@ -67,16 +69,32 @@ def obtener_recomendaciones(
         carrito = list(db["cart"].find(
             {"userId": user_id}, {"productId": 1, "createdAt": 1}
         ).limit(100))
-        for source in (likes, guardados, compartidos, carrito):
+        vistas = list(db["product_views"].find(
+            {"userId": user_id, "createdAt": {"$gte": ahora - timedelta(days=30)}},
+            {"productId": 1, "createdAt": 1},
+        ).sort("createdAt", DESCENDING).limit(200))
+        for source in (likes, guardados, compartidos, carrito, vistas):
             candidatos_ids.update(_ids(source))
         for order in compras_usuario:
             for item in order.get("items", []):
                 product_id = str(item.get("productId") or "").strip()
                 if product_id:
                     candidatos_ids.add(product_id)
+    elif visitor_id:
+        visitor_id = str(visitor_id).strip()[:128]
+        vistas = list(db["product_views"].find(
+            {"visitorId": visitor_id, "createdAt": {"$gte": ahora - timedelta(days=30)}},
+            {"productId": 1, "createdAt": 1},
+        ).sort("createdAt", DESCENDING).limit(200))
+        compartidos = list(db["publication_shares"].find(
+            {"visitorId": visitor_id, "createdAt": {"$gte": desde_interacciones}},
+            {"productId": 1, "createdAt": 1},
+        ).sort("createdAt", DESCENDING).limit(100))
+        candidatos_ids.update(_ids(vistas))
+        candidatos_ids.update(_ids(compartidos))
 
     if not candidatos_ids:
-        return {"items": [], "strategy": "popularidad", "placement": ubicacion}
+        return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
     candidate_filter: dict[str, Any] = {
         "_id": {"$in": list(candidatos_ids), "$nin": list(exclusiones)},
@@ -87,7 +105,7 @@ def obtener_recomendaciones(
         candidate_filter["category"] = categoria
     products = list(db["products"].find(candidate_filter).limit(700))
     if not products:
-        return {"items": [], "strategy": "personalizada" if user_id else "popularidad", "placement": ubicacion}
+        return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
     ids = [str(item["_id"]) for item in products]
     historical_products = {}
@@ -102,6 +120,7 @@ def obtener_recomendaciones(
     likes_global = _conteos(db, "likes", ids, desde_interacciones)
     saves_global = _conteos(db, "guardadas", ids, desde_interacciones)
     shares_global = _conteos(db, "publication_shares", ids, desde_interacciones)
+    views_global = _conteos(db, "product_views", ids, desde_interacciones)
 
     afinidad_categoria: Counter[str] = Counter()
     precios_usuario: list[float] = []
@@ -123,7 +142,7 @@ def obtener_recomendaciones(
                         pass
                 if reciente:
                     vistos_comprados_recientes.add(product_id)
-        for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5)):
+        for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)):
             for event in source:
                 product_id = str(event.get("productId") or "")
                 product = historical_products.get(product_id)
@@ -151,6 +170,7 @@ def obtener_recomendaciones(
             likes_global.get(product_id, 0)
             + 1.5 * saves_global.get(product_id, 0)
             + 0.5 * shares_global.get(product_id, 0)
+            + 0.25 * views_global.get(product_id, 0)
         )
         score = 7.0 * log1p(units) + 2.0 * log1p(engagement)
         if user_id and cat:
@@ -195,6 +215,6 @@ def obtener_recomendaciones(
     from backend.logica.productos import formatear_producto
     return {
         "items": [formatear_producto(item) for item in selected],
-        "strategy": "personalizada" if user_id else "popularidad",
+        "strategy": "personalizada" if user_id or visitor_id else "popularidad",
         "placement": ubicacion,
     }
