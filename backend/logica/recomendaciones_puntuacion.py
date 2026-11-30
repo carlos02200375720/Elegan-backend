@@ -17,6 +17,7 @@ def puntuar_y_seleccionar(
     visitor_id: str | None,
     categoria: str | None,
     limite: int,
+    ahora: datetime,
 ) -> list[dict]:
     precio_referencia = (
         sorted(precios_usuario)[len(precios_usuario) // 2]
