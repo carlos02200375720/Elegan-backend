@@ -13,21 +13,6 @@ from backend.logica.recomendaciones_datos import (
 from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
 
 
-from collections import Counter
-from datetime import datetime, timedelta, timezone
-from math import log1p
-from typing import Any
-
-from pymongo import DESCENDING
-
-from backend.logica.recomendaciones_datos import (
-    ESTADOS_VENTA_VALIDOS,
-    _conteos,
-    _ids,
-    _ventas_recientes,
-)
-
-
 def obtener_recomendaciones(
     db: Any,
     user_id: str | None = None,
@@ -195,8 +180,9 @@ def obtener_recomendaciones(
         visitor_id=visitor_id,
         categoria=categoria,
         limite=limite,
+        ahora=ahora,
     )
-from backend.logica.productos import formatear_producto
+    from backend.logica.productos import formatear_producto
     return {
         "items": [formatear_producto(item) for item in selected],
         "strategy": "personalizada" if user_id or visitor_id else "popularidad",
