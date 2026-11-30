@@ -17,46 +17,31 @@ from pymongo.errors import PyMongoError
 MAX_TIME_MS = int(os.getenv("MONGODB_AUDIT_MAX_TIME_MS", "120000"))
 
 SCHEMAS = {
-    "products": {
-        "required": ["name", "category", "price", "stock", "isActive"],
-        "dates": ["createdAt", "updatedAt"],
-        "duplicates": [],
-    },
-    "orders": {
-        "required": ["userId", "items", "createdAt", "status", "paymentMethod", "paymentStatus"],
-        "dates": ["createdAt", "updatedAt", "paymentReviewedAt", "deliveredAt"],
-        "duplicates": [],
-    },
-    "product_views": {
-        "required": ["productId", "eventId", "dedupeKey", "createdAt", "source"],
-        "dates": ["createdAt"],
-        "duplicates": [["eventId"], ["dedupeKey"]],
-    },
-    "likes": {
-        "required": ["userId", "productId", "createdAt"],
-        "dates": ["createdAt"],
-        "duplicates": [["userId", "productId"]],
-    },
-    "guardadas": {
-        "required": ["userId", "productId", "createdAt"],
-        "dates": ["createdAt"],
-        "duplicates": [["userId", "productId"]],
-    },
-    "publication_shares": {
-        "required": ["productId", "createdAt"],
-        "dates": ["createdAt"],
-        "duplicates": [["eventId"]],
-    },
-    "cart": {
-        "required": ["userId", "productId", "quantity", "createdAt"],
-        "dates": ["createdAt", "updatedAt"],
-        "duplicates": [["userId", "productId", "selectedSize", "selectedColor", "selectedShippingId"]],
-    },
-    "recommendation_metrics": {
-        "required": ["computedAt", "sales", "likes", "saves", "shares", "views"],
-        "dates": ["computedAt"],
-        "duplicates": [],
-    },
+    "products": {"required": ["name", "category", "price", "stock", "isActive"], "dates": ["createdAt", "updatedAt"], "duplicates": []},
+    "orders": {"required": ["userId", "items", "createdAt", "status", "paymentMethod", "paymentStatus"], "dates": ["createdAt", "updatedAt", "paymentReviewedAt", "deliveredAt", "proofSubmittedAt"], "duplicates": []},
+    "product_views": {"required": ["productId", "eventId", "dedupeKey", "createdAt", "source"], "dates": ["createdAt"], "duplicates": [["eventId"], ["dedupeKey"]]},
+    "likes": {"required": ["userId", "productId", "createdAt"], "dates": ["createdAt"], "duplicates": [["userId", "productId"]]},
+    "guardadas": {"required": ["userId", "productId", "createdAt"], "dates": ["createdAt"], "duplicates": [["userId", "productId"]]},
+    "publication_shares": {"required": ["productId", "createdAt"], "dates": ["createdAt"], "duplicates": [["eventId"], ["legacyVisitorKey"]]},
+    "cart": {"required": ["userId", "productId", "quantity", "createdAt"], "dates": ["createdAt", "updatedAt"], "duplicates": []},
+    "recommendation_metrics": {"required": ["computedAt", "sales", "likes", "saves", "shares", "views"], "dates": ["computedAt"], "duplicates": []},
+    "announcements": {"required": ["title", "isActive", "createdAt", "updatedAt"], "dates": ["createdAt", "updatedAt"], "duplicates": []},
+    "usuarios": {"required": ["email", "name", "role", "provider", "createdAt"], "dates": ["createdAt", "updatedAt"], "duplicates": [["email"]]},
+    "super-admins": {"required": ["email", "name", "role", "provider", "isActive", "createdAt"], "dates": ["createdAt", "updatedAt"], "duplicates": [["email"]]},
+    "store_categories": {"required": ["name", "slug", "isActive"], "dates": ["createdAt", "updatedAt"], "duplicates": [["slug"]]},
+    "comments": {"required": ["productId", "userId", "displayName", "text", "createdAt"], "dates": ["createdAt"], "duplicates": []},
+    "blocked_users": {"required": ["userId", "blockedUserId"], "dates": ["createdAt", "updatedAt"], "duplicates": [["userId", "blockedUserId"]]},
+    "comment_reports": {"required": ["commentId", "reporterUserId", "reason", "status", "createdAt"], "dates": ["createdAt", "updatedAt"], "duplicates": []},
+    "coupons": {"required": ["code", "discountType", "discountValue", "isActive", "createdAt"], "dates": ["createdAt", "updatedAt"], "duplicates": [["code"]]},
+    "bank_accounts": {"required": ["bankName", "accountNumber", "accountHolder", "isActive"], "dates": ["createdAt", "updatedAt"], "duplicates": []},
+    "cash_on_delivery": {"required": ["_id"], "dates": ["updatedAt"], "duplicates": []},
+    "user_presence": {"required": ["lastSeen", "role"], "dates": ["createdAt", "lastSeen"], "duplicates": []},
+    "supportMessages": {"required": ["userId", "createdAt"], "dates": ["createdAt", "updatedAt", "expiresAt"], "duplicates": []},
+    "media_tasks": {"required": ["type", "status", "attempts", "createdAt", "updatedAt"], "dates": ["createdAt", "updatedAt", "nextAttemptAt", "leaseUntil", "completedAt"], "duplicates": []},
+    "recommendation_metric_locks": {"required": ["_id"], "dates": ["leaseUntil", "updatedAt"], "duplicates": []},
+    "recuperacion_contrasenas": {"required": ["email", "userId", "codeHash", "createdAt", "expiresAt", "attempts"], "dates": ["createdAt", "expiresAt"], "duplicates": [["email"]]},
+    "checkout_idempotency": {"required": ["userId", "orderId", "createdAt"], "dates": ["createdAt"], "duplicates": []},
+    "legal_documents": {"required": ["_id"], "dates": ["updatedAt"], "duplicates": []},
 }
 
 
