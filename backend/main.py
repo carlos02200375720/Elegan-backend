@@ -31,6 +31,7 @@ from backend.rutas.cupones import router_admin_cupones, router_movil_cupones
 from backend.rutas.usuario import router_admin_usuario, router_movil_usuario
 from backend.rutas.mensajes import router_admin_mensajes, router_movil_mensajes
 from backend.rutas.eventos import router_eventos, iniciar_observador_eventos, detener_observador_eventos
+from backend.rutas.eventos_aprendizaje import router_eventos_aprendizaje
 from backend.rutas.media import router_admin_media, router_movil_media
 from backend.rutas.presencia import router_admin_presencia, router_movil_presencia
 from backend.logica.carrito import inicializar_indices_carrito
@@ -55,6 +56,7 @@ from backend.logica.tareas_multimedia import inicializar_indices_tareas_multimed
 from backend.logica.presencia import inicializar_indices_presencia
 from backend.logica.vistas_productos import inicializar_indices_vistas_productos
 from backend.logica.recomendaciones_metricas import actualizar_metricas_recomendaciones
+from backend.logica.eventos_aprendizaje import inicializar_indices_eventos_aprendizaje
 
 logger = logging.getLogger("elegan")
 
@@ -174,6 +176,7 @@ async def lifespan(application: FastAPI):
         inicializar_indices_mensajes(database)
         inicializar_indices_tareas_multimedia(database)
         inicializar_indices_presencia(database)
+        inicializar_indices_eventos_aprendizaje(database)
 
         application.state.mongodb_client = mongo_client
         application.state.mongodb = database
@@ -263,6 +266,7 @@ app.include_router(router_admin_usuario)
 app.include_router(router_movil_mensajes)
 app.include_router(router_admin_mensajes)
 app.include_router(router_eventos)
+app.include_router(router_eventos_aprendizaje)
 app.include_router(router_movil_media)
 app.include_router(router_admin_media)
 app.include_router(router_movil_presencia)
