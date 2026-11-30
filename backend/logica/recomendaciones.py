@@ -169,7 +169,7 @@ def obtener_recomendaciones(
         for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5)):
             for event in source:
                 product_id = str(event.get("productId") or "")
-                product = next((p for p in products if str(p["_id"]) == product_id), None)
+                product = historical_products.get(product_id)
                 if product:
                     cat = str(product.get("category") or "").strip()
                     if cat:
