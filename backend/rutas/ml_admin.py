@@ -27,6 +27,11 @@ def estado_modelo_ml(db=Depends(obtener_db)):
     monitoreo["averageCategoriesPerResponse"] = round(
         int(monitoreo.get("categorySlots") or 0) / requests, 3
     ) if requests else 0.0
+    history = list(db["ml_recommendation_models"].find(
+        {"_id": {"$ne": "active"}},
+        {"_id": 0, "version": 1, "trainedAt": 1, "metrics": 1,
+         "samples": 1, "positive": 1, "negative": 1},
+    ).sort("trainedAt", -1).limit(10))
     feedback = list(db["ml_recommendation_feedback"].find(
         {"date": hoy}, {"_id": 0, "date": 1, "modelVersion": 1,
                         "impressions": 1, "clicks": 1}
@@ -37,6 +42,7 @@ def estado_modelo_ml(db=Depends(obtener_db)):
     return {
         "modelAvailable": modelo is not None,
         "model": modelo,
+        "history": history,
         "monitoring": monitoreo,
         "feedbackByVersion": feedback,
         "trainingMode": "external_job",
