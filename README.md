@@ -65,3 +65,14 @@ MongoDB usa las colecciones existentes `users` y `super-admins`. La integración
 - `/api/admin/...`: panel administrativo.
 
 Esta implementación es la primera migración de autenticación. Debe probarse con una copia de prueba de MongoDB y credenciales OAuth configuradas antes de cambiar producción. No reemplaza todavía el backend anterior.
+
+
+## Recomendador de aprendizaje automático
+
+El backend prepara datos desde eventos idempotentes y operaciones comerciales verificadas, vincula visitantes con cuentas mediante hashes, entrena un clasificador de ranking fuera del proceso HTTP y publica versiones controladas. Las recomendaciones usan el modelo activo cuando supera las validaciones; en caso contrario mantienen el recomendador híbrido actual.
+
+- Entrenamiento operativo: `python scripts/entrenar_recomendador_ml.py`.
+- Estado administrativo: `GET /api/admin/ml/status`.
+- Diseño, etiquetas, evaluación, monitoreo y requisitos de Android: [docs/recomendador_ml.md](docs/recomendador_ml.md).
+
+El entrenamiento no se ejecuta durante el arranque ni en cada petición. Debe programarse como tarea independiente después de verificar que Android envía impresiones y clics de recomendaciones con identidad de sesión consistente.
