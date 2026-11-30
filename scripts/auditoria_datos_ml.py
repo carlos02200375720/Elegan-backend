@@ -153,14 +153,22 @@ def audit_database(db: Any) -> dict:
         "database": db.name,
         "collections": {},
         "missingCollections": [],
+        "unclassifiedCollections": [],
         "notes": [
             "No se consultan ni exportan valores personales; solo agregados.",
             "Los perfiles y duplicados recorren la colección completa y pueden consumir I/O.",
             "product_views tiene TTL de 60 días en el código; su historial anterior puede haber expirado.",
-            "deliveredAt se audita porque el código revisado no lo establece al marcar entregado.",\n            "Las colecciones conocidas se derivaron de backend/logica, backend/rutas y backend/main.py; las colecciones existentes no clasificadas también se cuentan.",\n            "La auditoría no crea colecciones: MongoDB crea colecciones al insertar el primer documento o al crearlas explícitamente.",
+            "deliveredAt se audita porque el código revisado no lo establece al marcar entregado.",
+            "Las colecciones conocidas se derivaron de backend/logica, backend/rutas y backend/main.py; las colecciones existentes no clasificadas también se cuentan.",
+            "La auditoría no crea colecciones: MongoDB crea colecciones al insertar el primer documento o al crearlas explícitamente.",
         ],
     }
-    for name in sorted(existing - set(SCHEMAS)):\n        col = db[name]\n        report["unclassifiedCollections"].append(name)\n        report["collections"][name] = {"documentCount": col.count_documents({}, maxTimeMS=MAX_TIME_MS), "schemaProfile": "COUNT_ONLY_UNCLASSIFIED"}\n\n    for name, schema in SCHEMAS.items():
+    for name in sorted(existing - set(SCHEMAS)):
+        col = db[name]
+        report["unclassifiedCollections"].append(name)
+        report["collections"][name] = {"documentCount": col.count_documents({}, maxTimeMS=MAX_TIME_MS), "schemaProfile": "COUNT_ONLY_UNCLASSIFIED"}
+
+    for name, schema in SCHEMAS.items():
         if name not in existing:
             report["missingCollections"].append(name)
             continue
@@ -197,7 +205,8 @@ def main() -> int:
         report = audit_database(client[database])
         output = json.dumps(report, ensure_ascii=False, indent=2, default=str)
         if args.output:
-            Path(args.output).write_text(output + "\n", encoding="utf-8")
+            Path(args.output).write_text(output + "
+", encoding="utf-8")
             print(f"Informe local generado: {args.output}")
         else:
             print(output)
