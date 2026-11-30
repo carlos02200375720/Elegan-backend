@@ -33,13 +33,16 @@ No guardes la URI en el repositorio ni la pegues en conversaciones. El script no
 ## Qué informa
 
 - Conteo exacto de documentos en cada colección existente.
-- Colecciones esperadas que no existen. La lista se deriva del código del backend y no significa que todas deban contener documentos desde el primer día.\n- Colecciones existentes adicionales no clasificadas, con su conteo para detectar áreas aún no perfiladas.
+- Colecciones esperadas que no existen. La lista se deriva del código del backend y no significa que todas deban contener documentos desde el primer día.
+- Colecciones existentes adicionales no clasificadas, con su conteo para detectar áreas aún no perfiladas.
 - Campos requeridos ausentes, nulos o vacíos.
 - Fechas mínimas/máximas y valores con tipo de fecha incorrecto.
 - Grupos duplicados y documentos extra para las claves de eventos, interacciones y carrito.
 - Calidad de las líneas de pedido: producto, cantidad y precio.
 
-Se revisan las colecciones encontradas en `backend/logica`, `backend/rutas` y `backend/main.py`: `products`, `orders`, `product_views`, `likes`, `guardadas`, `publication_shares`, `cart`, `recommendation_metrics`, `announcements`, `usuarios`, `super-admins`, `store_categories`, `comments`, `blocked_users`, `comment_reports`, `coupons`, `bank_accounts`, `cash_on_delivery`, `user_presence`, `supportMessages`, `media_tasks`, `recommendation_metric_locks`, `recuperacion_contrasenas`, `checkout_idempotency` y `legal_documents`.\n\nPara estas colecciones se comprueban campos y fechas definidos en el perfil de auditoría. Cualquier otra colección que exista en MongoDB también aparece con su conteo, marcada como `COUNT_ONLY_UNCLASSIFIED`, para que no quede invisible; después habrá que definir su perfil de campos según su uso real.
+Se revisan las colecciones encontradas en `backend/logica`, `backend/rutas` y `backend/main.py`: `products`, `orders`, `product_views`, `likes`, `guardadas`, `publication_shares`, `cart`, `recommendation_metrics`, `announcements`, `usuarios`, `super-admins`, `store_categories`, `comments`, `blocked_users`, `comment_reports`, `coupons`, `bank_accounts`, `cash_on_delivery`, `user_presence`, `supportMessages`, `media_tasks`, `recommendation_metric_locks`, `recuperacion_contrasenas`, `checkout_idempotency` y `legal_documents`.
+
+Para estas colecciones se comprueban campos y fechas definidos en el perfil de auditoría. Cualquier otra colección que exista en MongoDB también aparece con su conteo, marcada como `COUNT_ONLY_UNCLASSIFIED`, para que no quede invisible; después habrá que definir su perfil de campos según su uso real.
 
 ## Impacto y límites
 
