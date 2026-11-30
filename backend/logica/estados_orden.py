@@ -3,6 +3,9 @@ from fastapi import HTTPException
 
 TRANSICIONES_ORDEN = {
     "bank_transfer": {
+        "pendiente_pago": {"cancelado"},
+        "pendiente_validacion": {"cancelado"},
+        "comprobante_rechazado": {"cancelado"},
         "confirmado": {"en_proceso", "cancelado"},
         "en_proceso": {"enviado", "cancelado"},
         "enviado": {"entregado"},
