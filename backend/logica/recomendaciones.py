@@ -11,6 +11,7 @@ from backend.logica.recomendaciones_datos import (
     _ids,
 )
 from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
+from backend.logica.ml_recomendador import reordenar_con_modelo
 
 
 def obtener_recomendaciones(
@@ -197,6 +198,9 @@ def obtener_recomendaciones(
         limite=limite,
         ahora=ahora,
     )
+    selected, model_version = reordenar_con_modelo(
+        db, selected, dict(afinidad_categoria), precios_usuario, ubicacion
+    )
     selected_ids = [str(item["_id"]) for item in selected]
     full_products = {
         str(item["_id"]): item
@@ -217,4 +221,6 @@ def obtener_recomendaciones(
         ],
         "strategy": "personalizada" if user_id or visitor_id else "popularidad",
         "placement": ubicacion,
+        "rankingAlgorithm": "logistic_ml" if model_version else "hybrid_fallback",
+        **({"modelVersion": model_version} if model_version else {}),
     }
