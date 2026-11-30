@@ -26,7 +26,7 @@ def recibir_eventos_aprendizaje(
         usuario = verificar_token(authorization[7:].strip(), db, "movil")
         user_id = str(usuario["_id"])
 
-    visitor_id = datos.visitor_id if user_id is None else None
+    visitor_id = datos.visitor_id
     resultado = registrar_lote_eventos_aprendizaje(
         db,
         [evento.model_dump(by_alias=True, exclude_none=True) for evento in datos.events],
