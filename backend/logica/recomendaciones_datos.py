@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import datetime
 from typing import Any
 
@@ -70,3 +71,33 @@ def _candidatos_por_categoria(db: Any, categorias: list[str], limite: int = 250)
             {"_id": 1},
         ).sort("updatedAt", DESCENDING).limit(limite)
     ]
+
+
+
+def _historial_y_categorias(
+    db: Any,
+    candidate_ids: set[str],
+    sources: list[tuple[list[dict], int]],
+    orders: list[dict],
+) -> tuple[dict[str, dict], list[str]]:
+    history = {
+        str(item["_id"]): item
+        for item in db["products"].find(
+            {"_id": {"$in": list(candidate_ids)}},
+            {"category": 1, "price": 1},
+        )
+    }
+    category_scores: Counter[str] = Counter()
+    for events, weight in sources:
+        for event in events:
+            product = history.get(str(event.get("productId") or ""))
+            category = str((product or {}).get("category") or "").strip()
+            if category:
+                category_scores[category] += weight
+    for order in orders:
+        for item in order.get("items", []):
+            product = history.get(str(item.get("productId") or ""))
+            category = str((product or {}).get("category") or "").strip()
+            if category:
+                category_scores[category] += 5
+    return history, [name for name, _ in category_scores.most_common(5)]
