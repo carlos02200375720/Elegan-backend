@@ -32,9 +32,10 @@ def _train(rows: list[dict], epochs: int = 350, learning_rate: float = 0.08) -> 
     return weights
 
 
-def _evaluate(weights: list[float], rows: list[dict]) -> dict:
+def _evaluate(weights: list[float], rows: list[dict], catalog_count: int = 0) -> dict:
     if not rows:
-        return {"samples": 0, "accuracy": 0.0, "precision": 0.0, "recall": 0.0}
+        return {"samples": 0, "accuracy": 0.0, "precision": 0.0, "recall": 0.0,
+                "productCoverage": 0.0, "categoryDiversity": 0.0}
     tp = fp = fn = correct = 0
     for row in rows:
         predicted = _sigmoid(sum(w*v for w, v in zip(weights, row["features"]))) >= 0.5
@@ -43,9 +44,13 @@ def _evaluate(weights: list[float], rows: list[dict]) -> dict:
         tp += predicted and actual
         fp += predicted and not actual
         fn += (not predicted) and actual
+    unique_products = {str(row.get("productId")) for row in rows if row.get("productId")}
+    unique_categories = {str(row.get("category")) for row in rows if row.get("category")}
     return {"samples": len(rows), "accuracy": round(correct/len(rows), 4),
             "precision": round(tp/max(1, tp+fp), 4),
-            "recall": round(tp/max(1, tp+fn), 4)}
+            "recall": round(tp/max(1, tp+fn), 4),
+            "productCoverage": round(len(unique_products)/max(1, catalog_count), 4),
+            "categoryDiversity": round(len(unique_categories)/max(1, len(unique_products)), 4)}
 
 
 def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
@@ -60,7 +65,7 @@ def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
         return {"published": False, "reason": "INVALID_TEMPORAL_SPLIT",
                 "positive": dataset["positive"], "negative": dataset["negative"]}
     weights = _train(train_rows)
-    metrics = _evaluate(weights, test_rows)
+    metrics = _evaluate(weights, test_rows, dataset.get("catalogCount", 0))
     if metrics["accuracy"] < 0.5 or metrics["precision"] <= 0:
         return {"published": False, "reason": "MODEL_QUALITY_GATE_FAILED",
                 "metrics": metrics}
