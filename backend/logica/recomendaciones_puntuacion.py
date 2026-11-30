@@ -75,5 +75,16 @@ def puntuar_y_seleccionar(
             category_counts[cat] += 1
         if len(selected) >= limite:
             break
-    
+
+    if len(selected) < limite:
+        selected_ids = {str(item["_id"]) for item in selected}
+        for _, product in scored:
+            product_id = str(product["_id"])
+            if product_id in selected_ids:
+                continue
+            selected.append(product)
+            selected_ids.add(product_id)
+            if len(selected) >= limite:
+                break
+
     return selected
