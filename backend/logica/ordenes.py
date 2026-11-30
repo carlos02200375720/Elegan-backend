@@ -9,6 +9,7 @@ from pymongo import DESCENDING
 from pymongo.collection import Collection
 
 from backend.logica.paginacion import obtener_pagina
+from backend.logica.estados_orden import validar_transicion_orden
 
 NOMBRE_COLECCION_ORDENES = "orders"
 NOMBRE_COLECCION_CARRITO = "cart"
@@ -73,10 +74,11 @@ def actualizar_estado_orden(db: Any, order_id: str, status: str) -> dict:
         existente = coleccion.find_one({"_id": order_id}, session=session)
         if existente is None:
             raise HTTPException(status_code=404, detail="ORDER_NOT_FOUND")
-        if status != "cancelado" and existente.get("paymentMethod") == "bank_transfer" and existente.get("paymentStatus") != "verified":
-            raise HTTPException(status_code=409, detail="TRANSFER_NOT_VERIFIED")
-        if status != "cancelado" and existente.get("paymentStatus") in ("pending", "awaiting_proof", "proof_submitted", "proof_rejected"):
-            raise HTTPException(status_code=409, detail="ORDER_PAYMENT_PENDING")
+
+        # Repetir la misma solicitud es seguro: no vuelve a liberar inventario
+        # ni produce una segunda transición.
+        if not validar_transicion_orden(existente, status):
+            return formatear_orden(existente)
 
         now = datetime.now(timezone.utc)
         changes = {"status": status, "updatedAt": now}
@@ -87,17 +89,23 @@ def actualizar_estado_orden(db: Any, order_id: str, status: str) -> dict:
                 "reservationStatus": "released",
                 "inventoryReleasedAt": now,
             })
-        elif status in ("enviado", "entregado"):
+        elif status == "enviado":
             changes.update({
                 "inventoryReserved": False,
                 "reservationStatus": "consumed",
+                "inventoryConsumedAt": now,
             })
 
-        state_filter = {"_id": order_id, "status": existente.get("status")}
+        state_filter = {
+            "_id": order_id,
+            "status": existente.get("status"),
+            "paymentStatus": existente.get("paymentStatus"),
+        }
         if "inventoryReserved" in existente:
             state_filter["inventoryReserved"] = existente["inventoryReserved"]
         else:
             state_filter["inventoryReserved"] = {"$exists": False}
+
         result = coleccion.update_one(
             state_filter,
             {"$set": changes},
