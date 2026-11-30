@@ -81,7 +81,13 @@ def listar_productos(
 
 
 
-def recomendar_productos(db: Any, product_id: str, limit: int = 12, user_id: str | None = None) -> dict:
+def recomendar_productos(
+    db: Any,
+    product_id: str,
+    limit: int = 12,
+    user_id: str | None = None,
+    visitor_id: str | None = None,
+) -> dict:
     from backend.logica.recomendaciones import obtener_recomendaciones
 
     producto_base = coleccion_productos(db).find_one(
@@ -93,6 +99,7 @@ def recomendar_productos(db: Any, product_id: str, limit: int = 12, user_id: str
     return obtener_recomendaciones(
         db,
         user_id=user_id,
+        visitor_id=visitor_id,
         limite=limit,
         ubicacion="detalle",
         categoria=str(producto_base.get("category") or "") or None,
