@@ -6,9 +6,7 @@ from pymongo import DESCENDING
 
 from backend.logica.recomendaciones_datos import (
     ESTADOS_VENTA_VALIDOS,
-    _conteos,
     _ids,
-    _ventas_recientes,
 )
 from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
 
@@ -30,7 +28,8 @@ def obtener_recomendaciones(
     exclusiones = {str(value).strip() for value in (excluir_ids or []) if str(value).strip()}
     visitor_id = str(visitor_id or "").strip()[:128] or None
 
-    ventas = _ventas_recientes(db, desde_ventas)
+    metricas = db["recommendation_metrics"].find_one({"_id": "global"}) or {}
+    ventas = metricas.get("sales", {})
     candidatos_ids = set(ventas)
     candidatos_ids.update(_ids(list(db["products"].find(
         {"isActive": True, "stock": {"$gt": 0}},
@@ -127,10 +126,10 @@ def obtener_recomendaciones(
                 {"category": 1, "price": 1},
             )
         }
-    likes_global = _conteos(db, "likes", ids, desde_interacciones)
-    saves_global = _conteos(db, "guardadas", ids, desde_interacciones)
-    shares_global = _conteos(db, "publication_shares", ids, desde_interacciones)
-    views_global = _conteos(db, "product_views", ids, desde_interacciones)
+    likes_global = metricas.get("likes", {})
+    saves_global = metricas.get("saves", {})
+    shares_global = metricas.get("shares", {})
+    views_global = metricas.get("views", {})
 
     afinidad_categoria: Counter[str] = Counter()
     precios_usuario: list[float] = []
