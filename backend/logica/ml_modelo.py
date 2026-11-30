@@ -93,7 +93,7 @@ def reordenar_con_modelo(db: Any, products: list[dict], affinity: dict,
     weights = model["weights"]
     scored = []
     for product in products:
-        vector = _features(product, sales, engagement, affinity, reference, now)
+        vector = _features(product, sales, engagement, affinity, reference, now, placement)
         score = _sigmoid(sum(w*v for w, v in zip(weights, vector)))
         scored.append((score, product))
     scored.sort(key=lambda pair: pair[0], reverse=True)
