@@ -156,3 +156,54 @@ def eliminar_item_carrito(db: Any, user: dict, item_id: str) -> dict:
 def vaciar_carrito(db: Any, user: dict) -> dict:
     coleccion_carrito(db).delete_many({"userId": str(user["_id"])})
     return {"success": True}
+
+def obtener_resumen_carrito(db: Any) -> dict:
+    """Resume los carritos de todos los clientes sin devolver datos personales."""
+    ahora = datetime.now(timezone.utc)
+    resultado = list(
+        coleccion_carrito(db).aggregate(
+            [
+                {
+                    "$facet": {
+                        "totals": [
+                            {
+                                "$group": {
+                                    "_id": None,
+                                    "totalUnits": {
+                                        "$sum": {
+                                            "$convert": {
+                                                "input": "$quantity",
+                                                "to": "int",
+                                                "onError": 0,
+                                                "onNull": 0,
+                                            }
+                                        }
+                                    },
+                                    "cartItems": {"$sum": 1},
+                                }
+                            }
+                        ],
+                        "products": [
+                            {"$group": {"_id": "$productId"}},
+                            {"$count": "uniqueProducts"},
+                        ],
+                        "customers": [
+                            {"$group": {"_id": "$userId"}},
+                            {"$count": "customersWithCart"},
+                        ],
+                    }
+                }
+            ]
+        )
+    )
+    resumen = resultado[0] if resultado else {}
+    totales = (resumen.get("totals") or [{}])[0]
+    productos = (resumen.get("products") or [{}])[0]
+    clientes = (resumen.get("customers") or [{}])[0]
+    return {
+        "totalUnits": int(totales.get("totalUnits") or 0),
+        "cartItems": int(totales.get("cartItems") or 0),
+        "uniqueProducts": int(productos.get("uniqueProducts") or 0),
+        "customersWithCart": int(clientes.get("customersWithCart") or 0),
+        "measuredAt": ahora.isoformat(),
+    }
