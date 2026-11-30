@@ -1,9 +1,8 @@
 import unittest
 from datetime import datetime, timezone
 
-from backend.logica.ml_recomendador import (
-    FEATURES, _evaluate, _features, _train, _sigmoid,
-)
+from backend.logica.ml_dataset import FEATURES, _features
+from backend.logica.ml_modelo import _evaluate, _train, _sigmoid
 
 
 class ModeloRecomendadorTest(unittest.TestCase):
