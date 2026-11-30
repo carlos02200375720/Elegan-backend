@@ -53,6 +53,7 @@ from backend.logica.mensajes import (
 from backend.logica.autenticacion import inicializar_super_admin
 from backend.logica.tareas_multimedia import inicializar_indices_tareas_multimedia
 from backend.logica.presencia import inicializar_indices_presencia
+from backend.logica.vistas_productos import inicializar_indices_vistas_productos
 
 logger = logging.getLogger("elegan")
 
@@ -141,6 +142,7 @@ async def lifespan(application: FastAPI):
             name="idx_announcements_active_created_id",
         )
         inicializar_indices_productos(database)
+        inicializar_indices_vistas_productos(database)
         inicializar_indices_categorias(database)
         inicializar_indices_guardadas(database)
         inicializar_indices_likes(database)
