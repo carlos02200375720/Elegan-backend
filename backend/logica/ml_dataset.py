@@ -18,6 +18,12 @@ NEGATIVE_EVENTS = {"recommendation_impression"}
 VALID_ORDER_STATES = {"confirmado", "en_proceso", "enviado", "entregado"}
 
 
+def _utc(value: Any) -> datetime:
+    if not isinstance(value, datetime):
+        return datetime.now(timezone.utc)
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 def _identity(event: dict, links: dict | None = None) -> str | None:
     if event.get("userId"):
         return "u:" + str(event["userId"])
@@ -103,7 +109,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     ).sort("receivedAt", 1).limit(max(1000, min(200000, limite))))
     events.extend(_eventos_interacciones(db, max(1000, min(50000, limite // 5))))
     events = [event for event in events if event.get("receivedAt") is None or isinstance(event.get("receivedAt"), datetime)]
-    events.sort(key=lambda event: event.get("receivedAt") or now)
+    events.sort(key=lambda event: _utc(event.get("receivedAt")))
     positive_keys = set()
     for event in events:
         if event.get("eventType") in POSITIVE_EVENTS:
@@ -174,8 +180,8 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             reference = median(user_prices[identity]) if user_prices[identity] else 0.0
             rows.append({"features": _features(product, sales, engagement,
                 category_counts[identity], reference, now), "label": 1,
-                "at": order.get("createdAt") or now})
-    rows.sort(key=lambda row: row["at"])
+                "at": _utc(order.get("createdAt"))})
+    rows.sort(key=lambda row: _utc(row["at"]))
     return {"rows": rows, "positive": sum(r["label"] == 1 for r in rows),
             "negative": sum(r["label"] == 0 for r in rows)}
 
