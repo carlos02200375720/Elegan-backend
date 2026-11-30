@@ -80,7 +80,7 @@ def puntuar_y_seleccionar(
         selected_ids = {str(item["_id"]) for item in selected}
         for _, product in scored:
             product_id = str(product["_id"])
-            if product_id in selected_ids:
+            if product_id in selected_ids or product_id in vistos_comprados_recientes:
                 continue
             selected.append(product)
             selected_ids.add(product_id)
