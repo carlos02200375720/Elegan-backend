@@ -20,9 +20,20 @@ def coleccion_productos(db: Any) -> Collection:
 
 def inicializar_indices_productos(db: Any) -> None:
     # Acelera el orden descendente utilizado por el catálogo móvil y el panel.
-    coleccion_productos(db).create_index(
+    coleccion = coleccion_productos(db)
+    coleccion.create_index(
         [("createdAt", DESCENDING)],
         name="idx_products_created_at",
+    )
+    coleccion.create_index(
+        [("updatedAt", DESCENDING)],
+        name="idx_products_recommendation_active_updated",
+        partialFilterExpression={"isActive": True, "stock": {"$gt": 0}},
+    )
+    coleccion.create_index(
+        [("category", 1), ("updatedAt", DESCENDING)],
+        name="idx_products_recommendation_category_updated",
+        partialFilterExpression={"isActive": True, "stock": {"$gt": 0}},
     )
 
 
