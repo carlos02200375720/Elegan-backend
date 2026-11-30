@@ -110,21 +110,38 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     events.extend(_eventos_interacciones(db, max(1000, min(50000, limite // 5))))
     events = [event for event in events if event.get("receivedAt") is None or isinstance(event.get("receivedAt"), datetime)]
     events.sort(key=lambda event: _utc(event.get("receivedAt")))
+    visitor_hashes = list({
+        str(event["visitorIdHash"]) for event in events if event.get("visitorIdHash")
+    })
+    links = {
+        str(link["visitorIdHash"]): str(link["userId"])
+        for link in db["learning_identity_links"].find(
+            {"visitorIdHash": {"$in": visitor_hashes}},
+            {"visitorIdHash": 1, "userId": 1},
+        )
+        if link.get("userId")
+    }
     positive_keys = set()
     for event in events:
         if event.get("eventType") in POSITIVE_EVENTS:
-            identity = _identity(event)
+            identity = _identity(event, links)
             if identity:
                 positive_keys.add((identity, str(event["productId"]), event.get("sessionId")))
+    product_ids = {str(event["productId"]) for event in events if event.get("productId")}
+    for order in orders:
+        product_ids.update(
+            str(item.get("productId")) for item in order.get("items", [])
+            if item.get("productId")
+        )
     products = {str(p["_id"]): p for p in db["products"].find(
-        {"_id": {"$in": list({str(e["productId"]) for e in events})}},
+        {"_id": {"$in": list(product_ids)}},
         {"_id": 1, "category": 1, "price": 1, "createdAt": 1, "isFeatured": 1},
     )}
     sales, engagement = _global_stats(db)
     category_counts = defaultdict(Counter)
     user_prices = defaultdict(list)
     for event in events:
-        identity = _identity(event)
+        identity = _identity(event, links)
         product = products.get(str(event["productId"]))
         if identity and product and event.get("eventType") in POSITIVE_EVENTS:
             category_counts[identity][str(product.get("category") or "")] += 1
@@ -158,12 +175,6 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         reference = median(user_prices[identity]) if user_prices[identity] else 0.0
         vector = _features(product, sales, engagement, category_counts[identity], reference, now)
         rows.append({"features": vector, "label": label, "at": event["receivedAt"]})
-    # Las compras solo se incorporan desde pedidos pagados/verificados o entregados.
-    orders = db["orders"].find({
-        "status": {"$in": list(VALID_ORDER_STATES)},
-        "$or": [{"paymentMethod": "bank_transfer", "paymentStatus": "verified"},
-                {"paymentMethod": "cash_on_delivery", "status": "entregado"}],
-    }, {"userId": 1, "items.productId": 1, "createdAt": 1}).sort("createdAt", 1).limit(50000)
     for order in orders:
         identity = "u:" + str(order.get("userId") or "")
         if identity == "u:":
