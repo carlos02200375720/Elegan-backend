@@ -1,9 +1,15 @@
 import asyncio
+import json
 import logging
+import uuid
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from backend.logica.autenticacion import verificar_token, validar_acceso_admin
+from backend.logica.presencia import (
+    cerrar_presencia_conexion,
+    registrar_presencia_conexion,
+)
 
 logger = logging.getLogger("elegan.realtime")
 router_eventos = APIRouter()
@@ -29,7 +35,7 @@ class _RealtimeHub:
     def __init__(self):
         self._db = None
         self._task = None
-        self._clients: dict[WebSocket, tuple[str, str]] = {}
+        self._clients: dict[WebSocket, tuple[str, str, str]] = {}
 
     async def start(self, db):
         self._db = db
@@ -46,8 +52,10 @@ class _RealtimeHub:
             self._task = None
         self._db = None
 
-    def register(self, websocket: WebSocket, cliente: str, user_id: str):
-        self._clients[websocket] = (cliente, user_id)
+    def register(self, websocket: WebSocket, cliente: str, user_id: str) -> str:
+        connection_id = uuid.uuid4().hex
+        self._clients[websocket] = (cliente, user_id, connection_id)
+        return connection_id
 
     def unregister(self, websocket: WebSocket):
         self._clients.pop(websocket, None)
@@ -92,7 +100,7 @@ class _RealtimeHub:
                             "operation": event.get("operationType"),
                             "documentId": document_id,
                         }
-                        for websocket, (cliente, user_id) in list(self._clients.items()):
+                        for websocket, (cliente, user_id, _connection_id) in list(self._clients.items()):
                             if cliente == "movil" and collection not in COLECCIONES_PUBLICAS_MOVIL:
                                 # En deletes no existe fullDocument; se omiten los eventos
                                 # privados sin propietario para no filtrar actividad ajena.
@@ -144,6 +152,9 @@ async def detener_observador_eventos():
 
 async def _servir_eventos(websocket: WebSocket, cliente: str):
     await websocket.accept()
+    user_id = ""
+    connection_id = ""
+    db = None
     try:
         # Evita mantener sockets abiertos indefinidamente sin completar autenticación.
         credenciales = await asyncio.wait_for(websocket.receive_json(), timeout=10)
@@ -172,13 +183,31 @@ async def _servir_eventos(websocket: WebSocket, cliente: str):
                 await websocket.close(code=4401, reason="INVALID_SESSION")
                 return
 
-        _hub.register(websocket, cliente, user_id)
+        connection_id = _hub.register(websocket, cliente, user_id)
         # Confirma que la sesión fue validada; el cliente usa esta señal para
         # resincronizar datos y recuperar eventos perdidos durante desconexiones.
         await websocket.send_json({"type": "connected"})
-        # El Change Stream compartido envía eventos a esta conexión.
+        # El Change Stream compartido envía eventos a esta conexión. El canal
+        # también recibe el estado de primer plano de Android para presencia.
         while True:
-            await websocket.receive_text()
+            mensaje = await websocket.receive_text()
+            if cliente != "movil" or not user_id:
+                continue
+            try:
+                payload = json.loads(mensaje)
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(payload, dict) or payload.get("type") != "presence":
+                continue
+            state = str(payload.get("state") or "")
+            if state in {"foreground", "background"}:
+                await asyncio.to_thread(
+                    registrar_presencia_conexion,
+                    db,
+                    usuario,
+                    connection_id,
+                    state,
+                )
     except asyncio.TimeoutError:
         try:
             await websocket.close(code=4408, reason="AUTH_TIMEOUT")
@@ -194,6 +223,13 @@ async def _servir_eventos(websocket: WebSocket, cliente: str):
             pass
     finally:
         _hub.unregister(websocket)
+        if db is not None and user_id and connection_id:
+            try:
+                await asyncio.to_thread(
+                    cerrar_presencia_conexion, db, user_id, connection_id
+                )
+            except Exception:
+                logger.exception("No se pudo cerrar la presencia de la conexión móvil.")
 
 
 @router_eventos.websocket("/api/admin/events/ws")
