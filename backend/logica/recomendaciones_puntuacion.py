@@ -1,0 +1,78 @@
+from collections import Counter
+from datetime import datetime
+from math import log1p
+
+
+def puntuar_y_seleccionar(
+    products: list[dict],
+    ventas: dict[str, int],
+    likes_global: dict[str, int],
+    saves_global: dict[str, int],
+    shares_global: dict[str, int],
+    views_global: dict[str, int],
+    afinidad_categoria: Counter[str],
+    precios_usuario: list[float],
+    vistos_comprados_recientes: set[str],
+    user_id: str | None,
+    visitor_id: str | None,
+    categoria: str | None,
+    limite: int,
+) -> list[dict]:
+    precio_referencia = (
+        sorted(precios_usuario)[len(precios_usuario) // 2]
+        if precios_usuario else 0.0
+    )
+    scored: list[tuple[float, dict]] = []
+    for product in products:
+        product_id = str(product["_id"])
+        if product_id in vistos_comprados_recientes:
+            continue
+        cat = str(product.get("category") or "").strip()
+        units = ventas.get(product_id, 0)
+        engagement = (
+            likes_global.get(product_id, 0)
+            + 1.5 * saves_global.get(product_id, 0)
+            + 0.5 * shares_global.get(product_id, 0)
+            + 0.25 * views_global.get(product_id, 0)
+        )
+        score = 7.0 * log1p(units) + 2.0 * log1p(engagement)
+        if (user_id or visitor_id) and cat:
+            score += min(24.0, 4.0 * log1p(afinidad_categoria.get(cat, 0)))
+        if categoria and cat == categoria:
+            score += 12.0
+        if precio_referencia > 0:
+            try:
+                price = float(product.get("price", 0))
+                difference = abs(price - precio_referencia) / precio_referencia
+                score += 5.0 * max(0.0, 1.0 - min(difference, 1.0))
+            except (TypeError, ValueError):
+                pass
+        reviews = max(0, int(product.get("reviewCount") or 0))
+        if reviews > 0:
+            try:
+                rating = float(product.get("rating", 0))
+                score += max(-3.0, min(3.0, (rating - 3.5) * 2.0))
+            except (TypeError, ValueError):
+                pass
+        if product.get("isFeatured") is True:
+            score += 1.5
+        created = product.get("createdAt")
+        if isinstance(created, datetime):
+            age_days = max(0.0, (ahora - created).total_seconds() / 86400)
+            score += 2.0 * max(0.0, 1.0 - age_days / 45.0)
+        scored.append((score, product))
+    
+    scored.sort(key=lambda pair: (pair[0], str(pair[1].get("updatedAt") or "")), reverse=True)
+    selected: list[dict] = []
+    category_counts: Counter[str] = Counter()
+    for _, product in scored:
+        cat = str(product.get("category") or "").strip()
+        if cat and category_counts[cat] >= 3:
+            continue
+        selected.append(product)
+        if cat:
+            category_counts[cat] += 1
+        if len(selected) >= limite:
+            break
+    
+    return selected
