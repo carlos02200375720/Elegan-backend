@@ -91,10 +91,25 @@ def recomendar_productos_movil(
         if not authorization.startswith("Bearer ") or not authorization[7:].strip():
             raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
         user = verificar_token(authorization[7:].strip(), db, "movil")
-    return recomendar_productos(
-        db, product_id, limit, user_id=str(user["_id"]) if user else None,
-        visitor_id=visitor_id,
+    started = perf_counter()
+    try:
+        resultado = recomendar_productos(
+            db, product_id, limit, user_id=str(user["_id"]) if user else None,
+            visitor_id=visitor_id,
+        )
+    except Exception as error:
+        registrar_inferencia_recomendacion(
+            db, placement="detail", endpoint="product_recommendations",
+            duracion_ms=(perf_counter() - started) * 1000,
+            error_tipo=type(error).__name__,
+        )
+        raise
+    registrar_inferencia_recomendacion(
+        db, placement="detail", endpoint="product_recommendations",
+        duracion_ms=(perf_counter() - started) * 1000,
+        resultado=resultado if isinstance(resultado, dict) else {},
     )
+    return resultado
 
 
 @router_movil_productos.get("/recommendations")
