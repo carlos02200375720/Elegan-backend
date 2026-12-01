@@ -113,7 +113,7 @@ def obtener_senales_interes(
     for signal in db["ml_user_interest_signals"].find(
         {"identityHash": {"$in": identities}},
         {"signalType": 1, "signalValue": 1, "score": 1, "lastEventAt": 1},
-    ).limit(5000):
+    ).sort("lastEventAt", DESCENDING).limit(5000):
         last = signal.get("lastEventAt")
         age_days = max(0.0, (now - last).total_seconds() / 86400) if isinstance(last, datetime) else 365.0
         decayed = float(signal.get("score") or 0.0) * math.exp(-age_days / 30.0)
