@@ -92,7 +92,7 @@ class ConversionModelTest(unittest.TestCase):
         rows = []
         for i in range(500):
             label = i % 2
-            features = [1.0, float(label), 0.2, 0.5, 0.1, 0.2, 0.3, 0.9, 0.0, 1.0, 0.0, 0.0]
+            features = [1.0, float(label), 0.2, 0.5, 0.3, 0.9, 0.0, 1.0, 0.0, 0.0]
             rows.append({
                 "label": label, "features": features,
                 "occurredAt": datetime.now(timezone.utc) + timedelta(seconds=i),
