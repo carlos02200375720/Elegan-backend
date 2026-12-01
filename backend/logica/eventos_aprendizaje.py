@@ -120,7 +120,7 @@ def registrar_lote_eventos_aprendizaje(
             and abs((ahora - ocurrido).total_seconds()) <= 900
         ):
             from backend.logica.ml_conversion_features import capturar_features_impresion
-            contexto = {**evento, "userId": user_id}
+            contexto = {**evento, "userId": user_id, "visitorIdHash": visitor_hash}
             documento["conversionFeatures"] = capturar_features_impresion(
                 db, contexto, producto, ocurrido
             )
