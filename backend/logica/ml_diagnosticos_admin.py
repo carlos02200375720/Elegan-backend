@@ -89,8 +89,23 @@ def construir_diagnostico_ml(db):
              "reason": 1, "errorType": 1, "samples": 1, "positive": 1,
              "negative": 1, "metrics": 1}
     ).sort("startedAt", -1).limit(10))
+    perfiles = db["ml_user_interest_profiles"]
+    senales = db["ml_user_interest_signals"]
+    ultimo_perfil = perfiles.find_one(
+        {}, {"_id": 0, "lastEventAt": 1}, sort=[("lastEventAt", -1)]
+    )
+    aprendizaje_individual = {
+        "available": True,
+        "profiles": perfiles.count_documents({}),
+        "userProfiles": perfiles.count_documents({"identityType": "user"}),
+        "visitorProfiles": perfiles.count_documents({"identityType": "visitor"}),
+        "learnedSignals": senales.count_documents({}),
+        "lastActivityAt": (ultimo_perfil or {}).get("lastEventAt"),
+        "updateMode": "event_driven_per_identity",
+    }
     return {
         "measuredAt": ahora.isoformat(),
+        "individualLearning": aprendizaje_individual,
         "windowDays": 30,
         "learningEvents": {
             "total": eventos.count_documents({}),
