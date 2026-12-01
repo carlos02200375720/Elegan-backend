@@ -135,6 +135,8 @@ def registrar_lote_eventos_aprendizaje(
         if snapshot_reciente:
             documento["productCategorySnapshot"] = str(producto.get("category") or "")
             documento["productPriceSnapshot"] = producto.get("price")
+            documento["productFeaturedSnapshot"] = bool(producto.get("isFeatured"))
+            documento["productCreatedAtSnapshot"] = producto.get("createdAt")
         if (
             tipo == "recommendation_impression" and snapshot_reciente
         ):
