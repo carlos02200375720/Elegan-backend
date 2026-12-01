@@ -128,3 +128,58 @@ def intentar_registrar_compra_por_id(db: Any, order_id: str) -> None:
             "Falló la lectura o el registro analítico del pedido %s; "
             "no se altera su estado comercial.", order_id,
         )
+
+
+def construir_eventos_compra_cancelada(order: dict) -> list[dict]:
+    """Registra la anulación de una transferencia ya verificada para corregir conversiones."""
+    if not (
+        order.get("paymentMethod") == "bank_transfer"
+        and order.get("paymentStatus") == "verified"
+        and order.get("status") == "cancelado"
+    ):
+        return []
+    order_id = str(order.get("_id") or order.get("id") or "").strip()
+    user_id = str(order.get("userId") or "").strip()
+    if not order_id or not user_id:
+        return []
+    occurred_at = order.get("updatedAt")
+    if not isinstance(occurred_at, datetime):
+        occurred_at = datetime.now(timezone.utc)
+    quantities: dict[str, int] = {}
+    for item in order.get("items") or []:
+        product_id = str(item.get("productId") or "").strip()
+        quantity = item.get("quantity")
+        if product_id and isinstance(quantity, int) and not isinstance(quantity, bool) and quantity > 0:
+            quantities[product_id] = quantities.get(product_id, 0) + quantity
+    return [
+        {
+            "_id": f"purchase_cancelled:{order_id}:{product_id}",
+            "eventType": "purchase_cancelled", "eventVersion": 1,
+            "orderId": order_id, "userId": user_id, "productId": product_id,
+            "quantity": quantity, "paymentMethod": "bank_transfer",
+            "occurredAt": occurred_at, "recordedAt": datetime.now(timezone.utc),
+            "source": "order_state_transition",
+        }
+        for product_id, quantity in quantities.items()
+    ]
+
+
+def registrar_compra_cancelada(db: Any, order: dict) -> int:
+    documents = construir_eventos_compra_cancelada(order)
+    for document in documents:
+        db[COLECCION].update_one(
+            {"_id": document["_id"]}, {"$setOnInsert": document}, upsert=True
+        )
+    return len(documents)
+
+
+def intentar_registrar_cancelacion_por_id(db: Any, order_id: str) -> None:
+    try:
+        order = db["orders"].find_one({"_id": str(order_id)})
+        if order is not None:
+            registrar_compra_cancelada(db, order)
+    except Exception:
+        logging.getLogger("elegan.ml").exception(
+            "Falló el registro analítico de la cancelación del pedido %s; "
+            "no se altera su estado comercial.", order_id,
+        )
