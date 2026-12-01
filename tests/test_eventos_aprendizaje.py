@@ -2,7 +2,9 @@ import unittest
 
 from pydantic import ValidationError
 
-from backend.modelo.eventos_aprendizaje import EventoAprendizaje, LoteEventosAprendizaje
+from backend.modelo.eventos_aprendizaje import (
+    DiagnosticoFalloColaAndroid, EventoAprendizaje, LoteEventosAprendizaje,
+)
 
 
 class EventosAprendizajeTest(unittest.TestCase):
@@ -85,6 +87,33 @@ class EventosAprendizajeTest(unittest.TestCase):
                     "oldestPendingAgeSeconds": 3600,
                     "workerAttempt": 100,
                     "batchSize": 10,
+                },
+            })
+
+    def test_acepta_reporte_de_fallo_de_sincronizacion_android(self):
+        report = DiagnosticoFalloColaAndroid.model_validate({
+            "failureType": "http_client",
+            "httpStatus": 422,
+            "queueDiagnostics": {
+                "pendingCount": 8,
+                "oldestPendingAgeSeconds": 600,
+                "workerAttempt": 1,
+                "batchSize": 0,
+            },
+        })
+        self.assertEqual(report.failure_type, "http_client")
+        self.assertEqual(report.http_status, 422)
+
+    def test_rechaza_codigo_http_no_valido_en_reporte_android(self):
+        with self.assertRaises(ValidationError):
+            DiagnosticoFalloColaAndroid.model_validate({
+                "failureType": "http_client",
+                "httpStatus": 200,
+                "queueDiagnostics": {
+                    "pendingCount": 8,
+                    "oldestPendingAgeSeconds": 600,
+                    "workerAttempt": 1,
+                    "batchSize": 0,
                 },
             })
 
