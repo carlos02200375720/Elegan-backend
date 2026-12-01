@@ -52,7 +52,7 @@ def _features(
     age = max(0.0, (now - _utc(created)).total_seconds() / 86400) if isinstance(created, datetime) else 365.0
     return [
         1.0, math.log1p(max(0, sales.get(product_id, 0))),
-        __import__("math").log1p(max(0, engagement.get(product_id, 0))),
+        math.log1p(max(0, engagement.get(product_id, 0))),
         __import__("math").log1p(max(0, affinity.get(category, 0))),
         fit, max(0.0, 1.0 - age / 90.0),
         1.0 if product.get("isFeatured") else 0.0,
@@ -64,6 +64,21 @@ def _features(
 
 def _product_id(item: dict) -> str:
     return str(item.get("productId") or item.get("_id") or "").strip()
+
+
+def _global_stats(db: Any) -> tuple[dict, dict]:
+    """Lee agregados comerciales existentes para puntuar candidatos en inferencia."""
+    metrics = db["recommendation_metrics"].find_one({"_id": "global"}) or {}
+    sales = metrics.get("sales", {})
+    engagement = {}
+    for field, weight in (
+        ("likes", 1.0), ("saves", 1.5), ("shares", 0.5), ("views", 0.25)
+    ):
+        for product_id, count in metrics.get(field, {}).items():
+            engagement[str(product_id)] = (
+                engagement.get(str(product_id), 0.0) + weight * int(count or 0)
+            )
+    return sales, engagement
 
 
 def construir_dataset(db: Any, limite: int = 100000) -> dict:
