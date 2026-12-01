@@ -34,6 +34,7 @@ def _number(value: Any) -> float:
 def obtener_contexto_usuario_conversion(
     db: Any, user_id: str | None, visitor_hash: str | None,
     now: datetime, cache: dict | None = None,
+    received_before: datetime | None = None,
 ) -> dict:
     """Solo usa interacciones ya recibidas y compras ya verificadas antes de now."""
     cache = cache if cache is not None else {}
@@ -44,13 +45,15 @@ def obtener_contexto_usuario_conversion(
     if identity_key in contexts:
         return contexts[identity_key]
 
-    cutoff = now - timedelta(days=180)
+    as_of = cache.get("context_as_of", now)
+    received_limit = received_before or cache.get("received_before") or now
+    cutoff = as_of - timedelta(days=180)
     identity_filter = {"userId": user_id} if user_id else {"visitorIdHash": visitor_hash}
     history = list(db["learning_events"].find(
         {
             **identity_filter,
-            "receivedAt": {"$gte": cutoff, "$lt": now},
-            "occurredAt": {"$lt": now},
+            "receivedAt": {"$gte": cutoff, "$lt": received_limit},
+            "occurredAt": {"$lt": as_of},
             "eventType": {"$in": list(PESOS_HISTORIAL.keys() - {"purchase"})},
             "productId": {"$exists": True},
         },
@@ -61,12 +64,12 @@ def obtener_contexto_usuario_conversion(
         orders = db["orders"].find(
             {
                 "userId": user_id,
-                "createdAt": {"$gte": cutoff, "$lt": now},
+                "createdAt": {"$gte": cutoff, "$lt": as_of},
                 "$or": [
                     {"paymentMethod": "bank_transfer", "paymentStatus": "verified",
-                     "paymentReviewedAt": {"$lt": now}},
+                     "paymentReviewedAt": {"$lt": as_of}},
                     {"paymentMethod": "cash_on_delivery", "status": "entregado",
-                     "deliveredAt": {"$lt": now}},
+                     "deliveredAt": {"$lt": as_of}},
                 ],
             },
             {"items.productId": 1},
@@ -137,7 +140,8 @@ def capturar_features_impresion(
     user_id = str(event.get("userId") or "") or None
     visitor_hash = str(event.get("visitorIdHash") or "") or None
     context = obtener_contexto_usuario_conversion(
-        db, user_id, visitor_hash, now, cache
+        db, user_id, visitor_hash, now, cache,
+        received_before=cache.get("received_before") if cache else None,
     )
     try:
         position = max(0, min(30, int(event.get("position") or 0)))
