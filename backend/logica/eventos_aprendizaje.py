@@ -105,6 +105,7 @@ def registrar_lote_eventos_aprendizaje(
         if (
             not isinstance(ocurrido, datetime)
             or ocurrido > ahora + timedelta(minutes=5)
+            or ocurrido > ahora
             or ocurrido < ahora - timedelta(days=30)
         ):
             ocurrido = ahora
