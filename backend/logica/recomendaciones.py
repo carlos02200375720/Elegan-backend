@@ -234,6 +234,8 @@ def obtener_recomendaciones(
             "conversion_ml" if conversion_model_version
             else "interest_ml" if model_version else "hybrid_fallback"
         ),
-        **({"modelVersion": model_version} if model_version else {}),
+        **({"modelVersion": conversion_model_version or model_version}
+           if conversion_model_version or model_version else {}),
+        **({"interestModelVersion": model_version} if model_version else {}),
         **({"conversionModelVersion": conversion_model_version} if conversion_model_version else {}),
     }
