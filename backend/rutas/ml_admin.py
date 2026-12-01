@@ -65,7 +65,7 @@ def estado_modelo_ml(db=Depends(obtener_db)):
         "history": history,
         "monitoring": monitoreo,
         "feedbackByVersion": feedback,
-        "trainingMode": "external_job",
+        "trainingMode": "backend_startup",
     }
 
 
