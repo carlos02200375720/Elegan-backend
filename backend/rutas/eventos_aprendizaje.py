@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, Header, HTTPException
 
 from backend.logica.autenticacion import verificar_token
@@ -33,4 +35,25 @@ def recibir_eventos_aprendizaje(
         user_id=user_id,
         visitor_id=visitor_id,
     )
+    if datos.queue_diagnostics is not None:
+        queue = datos.queue_diagnostics
+        ahora = datetime.now(timezone.utc)
+        dia = ahora.strftime("%Y-%m-%d")
+        db["ml_android_queue_metrics"].update_one(
+            {"_id": dia},
+            {
+                "$inc": {
+                    "reports": 1,
+                    "reportedPendingTotal": queue.pending_count,
+                    "reportedBatchSizeTotal": queue.batch_size,
+                },
+                "$max": {
+                    "pendingMax": queue.pending_count,
+                    "oldestPendingAgeSecondsMax": queue.oldest_pending_age_seconds,
+                    "workerAttemptMax": queue.worker_attempt,
+                },
+                "$set": {"date": dia, "lastReportedAt": ahora},
+            },
+            upsert=True,
+        )
     return resultado
