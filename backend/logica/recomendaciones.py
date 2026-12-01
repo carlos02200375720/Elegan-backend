@@ -33,10 +33,14 @@ def obtener_recomendaciones(
     desde_interacciones = ahora - timedelta(days=45)
     exclusiones = {str(value).strip() for value in (excluir_ids or []) if str(value).strip()}
     visitor_id = str(visitor_id or "").strip()[:128] or None
+    senales_categoria, senales_producto = obtener_senales_interes(
+        db, user_id=user_id, visitor_id=visitor_id
+    )
 
     metricas = db["recommendation_metrics"].find_one({"_id": "global"}) or {}
     ventas = metricas.get("sales", {})
     candidatos_ids = set(ventas)
+    candidatos_ids.update(_candidatos_por_categoria(db, list(senales_categoria), 250))
     candidatos_ids.update(_ids(list(db["products"].find(
         {"isActive": True, "stock": {"$gt": 0}},
         {"_id": 1},
@@ -186,9 +190,6 @@ def obtener_recomendaciones(
                     except (TypeError, ValueError):
                         pass
 
-    senales_categoria, senales_producto = obtener_senales_interes(
-        db, user_id=user_id, visitor_id=visitor_id
-    )
     for nombre, puntuacion in senales_categoria.items():
         afinidad_categoria[nombre] += puntuacion
     candidate_limit = min(len(products), max(limite, 120))
