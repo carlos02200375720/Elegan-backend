@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,6 +41,8 @@ class EventoAprendizaje(BaseModel):
     result_count: int | None = Field(default=None, alias="resultCount", ge=0, le=500)
     query_length: int | None = Field(default=None, alias="queryLength", ge=0, le=200)
     model_version: str | None = Field(default=None, alias="modelVersion", max_length=80, pattern=r"^[A-Za-z0-9._-]+$")
+
+    occurred_at: datetime | None = Field(default=None, alias="occurredAt")
 
 
 class LoteEventosAprendizaje(BaseModel):

@@ -1,5 +1,5 @@
 import hashlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException
@@ -87,10 +87,18 @@ def registrar_lote_eventos_aprendizaje(
     aceptados = duplicados = 0
     coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
     for evento, tipo, product_id in eventos_preparados:
+        ocurrido = evento.get("occurredAt")
+        if (
+            not isinstance(ocurrido, datetime)
+            or ocurrido > ahora + timedelta(minutes=5)
+            or ocurrido < ahora - timedelta(days=30)
+        ):
+            ocurrido = ahora
         documento = {
             "eventId": evento["eventId"],
             "eventType": tipo,
-            "eventVersion": 2,
+            "eventVersion": 3,
+            "occurredAt": ocurrido,
             "receivedAt": ahora,
         }
         if user_id:

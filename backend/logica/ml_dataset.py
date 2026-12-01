@@ -95,7 +95,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     events = list(db["learning_events"].find(
         {"productId": {"$exists": True}, "receivedAt": {"$type": "date"}},
         {"eventId": 1, "eventType": 1, "userId": 1, "visitorIdHash": 1,
-         "productId": 1, "sessionId": 1, "receivedAt": 1, "placement": 1,
+         "productId": 1, "sessionId": 1, "receivedAt": 1, "occurredAt": 1, "placement": 1,
          "impressionId": 1, "recommendationRequestId": 1},
     ).sort("receivedAt", -1).limit(limite_eventos))
     events.extend(obtener_eventos_interacciones(db, max(1000, min(50000, limite_eventos // 5))))
@@ -119,6 +119,10 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     dataset_now = datetime.now(timezone.utc)
     orders = obtener_pedidos_verificados(db)
     purchase_events = obtener_eventos_compra_recomendacion(db, limite=limite_eventos)
+    from backend.logica.ml_atribucion import construir_ejemplos_conversion
+    conversion = construir_ejemplos_conversion(
+        events, purchase_events, links, dataset_now
+    )
     signal_counts = {
         "recommendationClicks": 0, "productViews": 0, "likes": 0,
         "saves": 0, "shares": 0, "addToCart": 0, "verifiedPurchaseUnits": 0,
@@ -137,7 +141,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     timeline = []
     for event in events:
         event["_identity"] = _identity(event, links)
-        event["_time"] = _utc(event.get("receivedAt"))
+        event["_time"] = _utc(event.get("occurredAt") or event.get("receivedAt"))
         timeline.append((event["_time"], 0, event))
     for order in orders:
         timeline.append((_utc(order.get("createdAt")), 1, order))
@@ -242,8 +246,6 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         "attributionWindowDays": ATTRIBUTION_WINDOW_DAYS,
         "objective": "interest",
         "signalCounts": signal_counts,
-        "conversionTrainingReady": False,
-        "conversionTrainingReason": "PURCHASE_NEGATIVES_REQUIRE_EXPOSURE_ATTRIBUTION",
         "verifiedPurchaseEventCount": sum(
             event.get("eventType") == "purchase_verified" for event in purchase_events
         ),
@@ -251,5 +253,15 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             event.get("eventType") == "purchase_cancelled" for event in purchase_events
         ),
         "purchaseEventSource": "recommendation_events",
+        "conversionExposureCount": conversion["exposureCount"],
+        "conversionPositiveCount": conversion["positiveCount"],
+        "conversionNegativeCount": conversion["negativeCount"],
+        "conversionAttributionValidCount": conversion["attributedPurchaseCount"],
+        "conversionTrainingReady": False,
+        "conversionTrainingReason": (
+            "DEDICATED_CONVERSION_MODEL_REQUIRES_EVALUATION"
+            if conversion["positiveCount"] and conversion["negativeCount"]
+            else "INSUFFICIENT_ATTRIBUTED_CONVERSION_EXAMPLES"
+        ),
         "featuresAreTemporal": True,
     }
