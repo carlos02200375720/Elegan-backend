@@ -1,5 +1,4 @@
 from typing import Literal
-from time import perf_counter
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,7 +8,7 @@ from backend.middleware.autorizacion import requerir_administrador
 from backend.rutas.autenticacion import obtener_db
 from backend.logica.autenticacion import verificar_token
 from backend.logica.recomendaciones import obtener_recomendaciones
-from backend.logica.ml_observabilidad import registrar_inferencia_recomendacion
+from backend.logica.ml_observabilidad import ejecutar_recomendacion_observada
 from backend.logica.vistas_productos import registrar_vista_producto
 from backend.logica.tareas_multimedia import procesar_tareas_multimedia
 from backend.logica.productos import (
@@ -91,25 +90,12 @@ def recomendar_productos_movil(
         if not authorization.startswith("Bearer ") or not authorization[7:].strip():
             raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
         user = verificar_token(authorization[7:].strip(), db, "movil")
-    started = perf_counter()
-    try:
-        resultado = recomendar_productos(
-            db, product_id, limit, user_id=str(user["_id"]) if user else None,
-            visitor_id=visitor_id,
-        )
-    except Exception as error:
-        registrar_inferencia_recomendacion(
-            db, placement="detail", endpoint="product_recommendations",
-            duracion_ms=(perf_counter() - started) * 1000,
-            error_tipo=type(error).__name__,
-        )
-        raise
-    registrar_inferencia_recomendacion(
-        db, placement="detail", endpoint="product_recommendations",
-        duracion_ms=(perf_counter() - started) * 1000,
-        resultado=resultado if isinstance(resultado, dict) else {},
+    return ejecutar_recomendacion_observada(
+        db, recomendar_productos, product_id, limit,
+        placement="detail", endpoint="product_recommendations",
+        user_id=str(user["_id"]) if user else None,
+        visitor_id=visitor_id,
     )
-    return resultado
 
 
 @router_movil_productos.get("/recommendations")
@@ -126,29 +112,13 @@ def recomendaciones_movil(
         if not authorization.startswith("Bearer ") or not authorization[7:].strip():
             raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
         user = verificar_token(authorization[7:].strip(), db, "movil")
-    started = perf_counter()
-    try:
-        resultado = obtener_recomendaciones(
-            db,
-            user_id=str(user["_id"]) if user else None,
-            visitor_id=visitor_id,
-            limite=limit,
-            ubicacion=placement,
-            categoria=category,
-        )
-    except Exception as error:
-        registrar_inferencia_recomendacion(
-            db, placement=placement, endpoint="recommendations",
-            duracion_ms=(perf_counter() - started) * 1000,
-            error_tipo=type(error).__name__,
-        )
-        raise
-    registrar_inferencia_recomendacion(
-        db, placement=placement, endpoint="recommendations",
-        duracion_ms=(perf_counter() - started) * 1000,
-        resultado=resultado,
+    return ejecutar_recomendacion_observada(
+        db, obtener_recomendaciones,
+        placement=placement, endpoint="recommendations",
+        user_id=str(user["_id"]) if user else None,
+        visitor_id=visitor_id,
+        limite=limit, ubicacion=placement, categoria=category,
     )
-    return resultado
 
 
 @router_movil_productos.get("/{product_id}")
