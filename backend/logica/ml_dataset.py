@@ -16,8 +16,9 @@ FEATURES = (
 )
 POSITIVE_EVENTS = {
     "recommendation_click", "product_view", "like", "save", "share",
-    "add_to_cart",
 }
+ATTRIBUTION_WINDOW_DAYS = 7
+HISTORY_EVENTS = POSITIVE_EVENTS | {"add_to_cart"}
 
 
 def _utc(value: Any) -> datetime:
@@ -112,7 +113,12 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         for event in events
         if event.get("eventType") == "recommendation_click" and event.get("impressionId")
     }
+    dataset_now = datetime.now(timezone.utc)
     orders = obtener_pedidos_verificados(db)
+    signal_counts = {
+        "recommendationClicks": 0, "productViews": 0, "likes": 0,
+        "saves": 0, "shares": 0, "addToCart": 0, "verifiedPurchaseUnits": 0,
+    }
     product_ids = {_product_id(event) for event in events if _product_id(event)}
     for order in orders:
         product_ids.update(_product_id(item) for item in order.get("items", []) if _product_id(item))
@@ -148,10 +154,18 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             kind = event.get("eventType")
             if not identity or not product:
                 continue
+            signal_key = {
+                "recommendation_click": "recommendationClicks",
+                "product_view": "productViews", "like": "likes",
+                "save": "saves", "share": "shares", "add_to_cart": "addToCart",
+            }.get(kind)
+            if signal_key:
+                signal_counts[signal_key] += 1
             label = 1 if kind in POSITIVE_EVENTS else None
             impression_id = str(event.get("impressionId") or "")
             if kind == "recommendation_impression" and impression_id:
-                label = 0 if impression_id not in clicked_impressions else None
+                mature = _es_impresion_madura(event["_time"], dataset_now)
+                label = 0 if mature and impression_id not in clicked_impressions else None
             if label is not None:
                 key = (
                     ("impression", impression_id) if label == 0
@@ -171,7 +185,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
                         "identity": identity,
                         "impressionId": impression_id or None,
                     })
-            if kind in POSITIVE_EVENTS:
+            if kind in HISTORY_EVENTS:
                 engagement[product_id] += {
                     "recommendation_click": 2.0, "product_view": 0.5,
                     "like": 1.0, "save": 1.5, "share": 0.5, "add_to_cart": 3.0,
@@ -199,16 +213,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
                 if key in seen:
                     continue
                 seen.add(key)
-                prices = user_prices[identity]
-                rows.append({
-                    "features": _features(
-                        product, sales, engagement, user_categories[identity],
-                        median(prices) if prices else 0.0, occurred_at, "detail",
-                    ),
-                    "label": 1, "at": occurred_at, "productId": product_id,
-                    "category": str(product.get("category") or ""), "identity": identity,
-                    "impressionId": None,
-                })
+                signal_counts["verifiedPurchaseUnits"] += max(1, int(item.get("quantity") or 1))
                 sales[product_id] += max(1, int(item.get("quantity") or 1))
                 category = str(product.get("category") or "")
                 if category:
@@ -229,6 +234,11 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         "positive": sum(row["label"] == 1 for row in rows),
         "negative": sum(row["label"] == 0 for row in rows),
         "catalogCount": db["products"].count_documents({"isActive": True, "stock": {"$gt": 0}}),
-        "negativeSource": "recommendation_impression_with_impression_id",
+        "negativeSource": "mature_recommendation_impression_without_click",
+        "attributionWindowDays": ATTRIBUTION_WINDOW_DAYS,
+        "objective": "interest",
+        "signalCounts": signal_counts,
+        "conversionTrainingReady": False,
+        "conversionTrainingReason": "PURCHASE_NEGATIVES_REQUIRE_EXPOSURE_ATTRIBUTION",
         "featuresAreTemporal": True,
     }
