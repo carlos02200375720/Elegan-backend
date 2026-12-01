@@ -22,7 +22,7 @@ def main() -> int:
         client.admin.command("ping")
         result = entrenar_modelo_conversion(client[settings.mongodb_database])
         print(json.dumps(result, ensure_ascii=False, default=str, indent=2))
-        return 0 if result.get("published") else 3
+        return 0  # La falta de datos suficientes es un resultado esperado, no un fallo del Job.
     finally:
         client.close()
 
