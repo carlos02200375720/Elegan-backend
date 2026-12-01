@@ -235,6 +235,30 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
                 except (TypeError, ValueError):
                     pass
 
+    conversion_rows = []
+    for conversion_row in conversion.get("rows", []):
+        product = products.get(str(conversion_row.get("productId") or ""))
+        if not product:
+            continue
+        try:
+            price = max(0.0, float(product.get("price") or 0))
+        except (TypeError, ValueError):
+            price = 0.0
+        placement = str(conversion_row.get("placement") or "home")
+        try:
+            position = max(0, min(100, int(conversion_row.get("position") or 0)))
+        except (TypeError, ValueError):
+            position = 0
+        conversion_row["features"] = [
+            1.0,
+            position / 100.0,
+            1.0 if placement == "home" else 0.0,
+            1.0 if placement == "catalog" else 0.0,
+            1.0 if placement == "detail" else 0.0,
+            math.log1p(price),
+        ]
+        conversion_rows.append(conversion_row)
+
     rows.sort(key=lambda row: _utc(row["at"]))
     for row in rows:
         row.pop("identity", None)
@@ -255,7 +279,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             event.get("eventType") == "purchase_cancelled" for event in purchase_events
         ),
         "purchaseEventSource": "recommendation_events",
-        "conversionExposureCount": conversion["exposureCount"],
+        "conversionRows": conversion_rows,\n        "conversionExposureCount": conversion["exposureCount"],
         "conversionPositiveCount": conversion["positiveCount"],
         "conversionNegativeCount": conversion["negativeCount"],
         "conversionAttributionValidCount": conversion["attributedPurchaseCount"],
