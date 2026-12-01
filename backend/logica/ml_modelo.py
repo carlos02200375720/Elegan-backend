@@ -32,7 +32,12 @@ def _train(rows: list[dict], epochs: int = 350, learning_rate: float = 0.08) -> 
     return weights
 
 
-def _evaluate(weights: list[float], rows: list[dict], catalog_count: int = 0) -> dict:
+def _evaluate(
+    weights: list[float],
+    rows: list[dict],
+    catalog_count: int = 0,
+    baseline_prevalence: float | None = None,
+) -> dict:
     if not rows:
         return {
             "samples": 0, "accuracy": 0.0, "precision": 0.0, "recall": 0.0,
@@ -58,7 +63,12 @@ def _evaluate(weights: list[float], rows: list[dict], catalog_count: int = 0) ->
 
     positives = sum(labels)
     negatives = len(labels) - positives
-    prevalence = max(1e-12, min(1.0 - 1e-12, positives / len(labels)))
+    baseline_rate = (
+        positives / len(labels)
+        if baseline_prevalence is None
+        else float(baseline_prevalence)
+    )
+    prevalence = max(1e-12, min(1.0 - 1e-12, baseline_rate))
     baseline_log_loss = -sum(
         label * math.log(prevalence) + (1 - label) * math.log(1 - prevalence)
         for label in labels
@@ -109,7 +119,11 @@ def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
         return {"published": False, "reason": "INVALID_TEMPORAL_SPLIT",
                 "positive": dataset["positive"], "negative": dataset["negative"]}
     weights = _train(train_rows)
-    metrics = _evaluate(weights, test_rows, dataset.get("catalogCount", 0))
+    train_prevalence = sum(int(row["label"]) for row in train_rows) / len(train_rows)
+    metrics = _evaluate(
+        weights, test_rows, dataset.get("catalogCount", 0),
+        baseline_prevalence=train_prevalence,
+    )
     if metrics["aucRoc"] is None or metrics["aucRoc"] < 0.55 or metrics["precision"] <= 0:
         return {"published": False, "reason": "MODEL_QUALITY_GATE_FAILED",
                 "metrics": metrics}
