@@ -56,7 +56,7 @@ def obtener_eventos_compra_recomendacion(db: Any, limite: int = 50000) -> list[d
     """Lee el registro analítico de compras confirmadas, separado de orders."""
     limite = max(1, min(200000, int(limite)))
     return list(db["recommendation_events"].find(
-        {"eventType": "purchase_verified"},
+        {"eventType": {"$in": ["purchase_verified", "purchase_cancelled"]}},
         {"orderId": 1, "userId": 1, "productId": 1, "quantity": 1,
          "paymentMethod": 1, "verificationType": 1, "occurredAt": 1,
          "recommendationAttributed": 1},
