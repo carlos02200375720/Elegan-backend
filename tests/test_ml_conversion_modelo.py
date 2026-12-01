@@ -111,6 +111,22 @@ class ConversionModelTest(unittest.TestCase):
         self.assertEqual(ranked, [product])
         self.assertIsNone(version)
 
+    def test_inferencia_aplica_modelo_vigente_con_esquema_compatible(self):
+        db = FakeDB()
+        db.collection.active = {
+            "_id": "active_conversion", "active": True, "version": "conversion-v1",
+            "featureSchemaVersion": 3, "features": list(FEATURES_CONVERSION),
+            "weights": [0.0] * len(FEATURES_CONVERSION),
+            "trainedAt": datetime.now(timezone.utc),
+        }
+        products = [
+            {"_id": "p1", "category": "ropa", "price": 1000},
+            {"_id": "p2", "category": "calzado", "price": 2000},
+        ]
+        ranked, version = reordenar_con_modelo_conversion(db, products)
+        self.assertEqual(version, "conversion-v1")
+        self.assertEqual(ranked, products)
+
 
 if __name__ == "__main__":
     unittest.main()
