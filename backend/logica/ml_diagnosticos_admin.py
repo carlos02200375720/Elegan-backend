@@ -84,7 +84,7 @@ def construir_diagnostico_ml(db):
         {"_id": 0},
     ).sort("date", -1).limit(30))
     ejecuciones = list(db["ml_training_runs"].find(
-        {}, {"_id": 0, "model": 1, "status": 1, "startedAt": 1,
+        {}, {"_id": 0, "model": 1, "status": 1, "trigger": 1, "startedAt": 1,
              "finishedAt": 1, "durationSeconds": 1, "version": 1,
              "reason": 1, "errorType": 1, "samples": 1, "positive": 1,
              "negative": 1, "metrics": 1}
@@ -99,7 +99,7 @@ def construir_diagnostico_ml(db):
         "profiles": perfiles.count_documents({}),
         "userProfiles": perfiles.count_documents({"identityType": "user"}),
         "visitorProfiles": perfiles.count_documents({"identityType": "visitor"}),
-        "learnedSignals": senales.count_documents({}),
+        "learnedSignals": senales.count_documents({"sourceEventId": {"$exists": True}}),
         "lastActivityAt": (ultimo_perfil or {}).get("lastEventAt"),
         "updateMode": "event_driven_per_identity",
     }
