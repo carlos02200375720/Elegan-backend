@@ -55,5 +55,38 @@ class EventosAprendizajeTest(unittest.TestCase):
             })
 
 
+    def test_acepta_diagnostico_agregado_de_cola_android(self):
+        lote = LoteEventosAprendizaje.model_validate({
+            "visitorId": "visitor-123456",
+            "events": [{
+                "eventId": "evt-4234567890123456",
+                "eventType": "search",
+            }],
+            "queueDiagnostics": {
+                "pendingCount": 12,
+                "oldestPendingAgeSeconds": 3600,
+                "workerAttempt": 2,
+                "batchSize": 10,
+            },
+        })
+        self.assertEqual(lote.queue_diagnostics.pending_count, 12)
+        self.assertEqual(lote.queue_diagnostics.worker_attempt, 2)
+
+    def test_rechaza_diagnostico_de_cola_fuera_de_limites(self):
+        with self.assertRaises(ValidationError):
+            LoteEventosAprendizaje.model_validate({
+                "visitorId": "visitor-123456",
+                "events": [{
+                    "eventId": "evt-5234567890123456",
+                    "eventType": "search",
+                }],
+                "queueDiagnostics": {
+                    "pendingCount": 12,
+                    "oldestPendingAgeSeconds": 3600,
+                    "workerAttempt": 100,
+                    "batchSize": 10,
+                },
+            })
+
 if __name__ == "__main__":
     unittest.main()
