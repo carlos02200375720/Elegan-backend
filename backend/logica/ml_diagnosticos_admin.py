@@ -94,6 +94,13 @@ def construir_diagnostico_ml(db):
     ultimo_perfil = perfiles.find_one(
         {}, {"_id": 0, "lastEventAt": 1}, sort=[("lastEventAt", -1)]
     )
+    cola_perfiles = db["ml_profile_projection_queue"]
+    estado_cola_perfiles = {
+        "pending": cola_perfiles.count_documents({"status": "pending"}),
+        "applied": cola_perfiles.count_documents({"status": "applied"}),
+        "deadLetter": cola_perfiles.count_documents({"status": "dead_letter"}),
+        "orphaned": cola_perfiles.count_documents({"status": "orphaned"}),
+    }
     aprendizaje_individual = {
         "available": True,
         "profiles": perfiles.count_documents({}),
@@ -106,6 +113,7 @@ def construir_diagnostico_ml(db):
     return {
         "measuredAt": ahora.isoformat(),
         "individualLearning": aprendizaje_individual,
+        "profileProjectionQueue": estado_cola_perfiles,
         "windowDays": 30,
         "learningEvents": {
             "total": eventos.count_documents({}),
