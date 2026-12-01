@@ -25,6 +25,7 @@ class AtribucionConversionTest(unittest.TestCase):
                 "placement": "home",
                 "position": 0,
                 "modelVersion": "v1",
+                "conversionFeatures": [1.0, 0.0, 0.2, 0.5, 0.1, 0.2, 0.3, 0.9, 0.0, 1.0, 0.0, 0.0],
                 "occurredAt": self.impression_at,
             },
             {
@@ -126,6 +127,14 @@ class AtribucionConversionTest(unittest.TestCase):
             events, [self.purchase()], ahora=self.now
         )
         self.assertEqual(result["exposureCount"], 0)
+
+    def test_no_entrena_exposiciones_anteriores_sin_snapshot_de_features(self):
+        events = self.chain()
+        events[0].pop("conversionFeatures")
+        result = construir_ejemplos_conversion(events, [], ahora=self.now)
+        self.assertEqual(result["exposureCount"], 0)
+        self.assertFalse(result["featureCoverageComplete"])
+        self.assertFalse(result["negativeLabelsComplete"])
 
     def test_compra_cancelada_no_cuenta_como_conversion(self):
         result = construir_ejemplos_conversion(
