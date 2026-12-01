@@ -42,7 +42,7 @@ class ConversionModelTest(unittest.TestCase):
     def test_no_publica_con_menos_de_30_conversiones_atribuidas(self):
         db = FakeDB()
         rows = [
-            {"label": 1 if i < 10 else 0, "features": [1, 0, 1, 0, 0, 2], "occurredAt": i}
+            {"label": 1 if i < 10 else 0, "features": [1, 0, 1, 0, 0], "occurredAt": i}
             for i in range(50)
         ]
         with patch("backend.logica.ml_conversion_modelo.construir_dataset", return_value={
