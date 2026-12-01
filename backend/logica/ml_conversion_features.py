@@ -91,20 +91,54 @@ def capturar_features_impresion(
             history = list(db["learning_events"].find(
                 {**identity_filter, "receivedAt": {"$gte": cutoff},
                  "productId": {"$exists": True}},
-                {"productId": 1},
+                {"productId": 1, "eventType": 1},
             ).sort("receivedAt", -1).limit(100))
+            if user_id:
+                orders = db["orders"].find(
+                    {
+                        "userId": user_id,
+                        "createdAt": {"$gte": cutoff},
+                        "$or": [
+                            {"paymentMethod": "bank_transfer", "paymentStatus": "verified"},
+                            {"paymentMethod": "cash_on_delivery", "status": "entregado"},
+                        ],
+                    },
+                    {"items.productId": 1},
+                ).sort("createdAt", -1).limit(100)
+                history.extend(
+                    {"productId": item.get("productId"), "eventType": "purchase"}
+                    for order in orders for item in order.get("items", [])
+                )
             ids = list({str(row.get("productId")) for row in history if row.get("productId")})
             prior = list(db["products"].find(
                 {"_id": {"$in": ids}},
                 {"category": 1, "price": 1},
             )) if ids else []
-            prices = [_number(row.get("price")) for row in prior if _number(row.get("price")) > 0]
+            products_by_id = {str(row["_id"]): row for row in prior}
+            prices = [
+                _number(products_by_id[str(row["productId"])].get("price"))
+                for row in history
+                if str(row.get("productId")) in products_by_id
+                and _number(products_by_id[str(row["productId"])].get("price")) > 0
+            ]
+            weights = {
+                "like": 3, "save": 4, "share": 1,
+                "add_to_cart": 5, "product_view": 2, "purchase": 5,
+            }
+            categories: dict[str, int] = {}
+            for row in history:
+                product_row = products_by_id.get(str(row.get("productId") or ""))
+                prior_category = str((product_row or {}).get("category") or "")
+                if prior_category:
+                    categories[prior_category] = categories.get(prior_category, 0) + weights.get(
+                        str(row.get("eventType") or ""), 1
+                    )
             user_context[identity_key] = {
                 "reference_price": median(prices) if prices else 0.0,
-                "categories": [str(row.get("category") or "") for row in prior],
+                "categories": categories,
             }
         reference_price = user_context[identity_key]["reference_price"]
-        affinity = sum(value == category for value in user_context[identity_key]["categories"])
+        affinity = user_context[identity_key]["categories"].get(category, 0)
     try:
         position = max(0, min(30, int(event.get("position") or 0)))
     except (TypeError, ValueError):
