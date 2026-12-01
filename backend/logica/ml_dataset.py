@@ -121,9 +121,13 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     orders = obtener_pedidos_verificados(db)
     purchase_events = obtener_eventos_compra_recomendacion(db, limite=limite_eventos)
     from backend.logica.ml_atribucion import construir_ejemplos_conversion
+    compras_recomendacion_truncadas = len(purchase_events) >= limite_eventos
+    fuentes_conversion_completas = (
+        not eventos_aprendizaje_truncados and not compras_recomendacion_truncadas
+    )
     conversion = construir_ejemplos_conversion(
         events, purchase_events, links, dataset_now,
-        permitir_negativos=not eventos_aprendizaje_truncados,
+        permitir_negativos=fuentes_conversion_completas,
     )
     signal_counts = {
         "recommendationClicks": 0, "productViews": 0, "likes": 0,
@@ -274,11 +278,13 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             event.get("eventType") == "purchase_cancelled" for event in purchase_events
         ),
         "purchaseEventSource": "recommendation_events",
-        "conversionRows": conversion_rows,\n        "conversionExposureCount": conversion["exposureCount"],
+        "conversionRows": conversion_rows,
+        "conversionExposureCount": conversion["exposureCount"],
         "conversionPositiveCount": conversion["positiveCount"],
         "conversionNegativeCount": conversion["negativeCount"],
         "conversionAttributionValidCount": conversion["attributedPurchaseCount"],
-        "conversionNegativeLabelsComplete": conversion["negativeLabelsComplete"] and fuentes_conversion_completas,\n        "conversionSourcesComplete": fuentes_conversion_completas,
+        "conversionNegativeLabelsComplete": conversion["negativeLabelsComplete"] and fuentes_conversion_completas,
+        "conversionSourcesComplete": fuentes_conversion_completas,
         "conversionTrainingReady": False,
         "conversionTrainingReason": (
             "DEDICATED_CONVERSION_MODEL_REQUIRES_EVALUATION"
