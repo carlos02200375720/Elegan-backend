@@ -105,6 +105,20 @@ def diagnostico_ml(db=Depends(obtener_db)):
     monitoreo = db["ml_recommendation_monitoring"].find_one(
         {"_id": hoy}, {"_id": 0}
     ) or {}
+    inferencia_hoy = db["ml_inference_metrics"].find_one(
+        {"_id": hoy}, {"_id": 0}
+    )
+    cola_hoy = db["ml_android_queue_metrics"].find_one(
+        {"_id": hoy}, {"_id": 0}
+    )
+    inferencia_7d = list(db["ml_inference_metrics"].find(
+        {"date": {"$gte": (ahora - timedelta(days=6)).strftime("%Y-%m-%d")}},
+        {"_id": 0},
+    ).sort("date", 1).limit(7))
+    uso_modelos_7d = list(db["ml_inference_model_usage"].find(
+        {"date": {"$gte": (ahora - timedelta(days=6)).strftime("%Y-%m-%d")}},
+        {"_id": 0},
+    ).sort("date", -1).limit(30))
     ejecuciones = list(db["ml_training_runs"].find(
         {}, {"_id": 0, "model": 1, "status": 1, "startedAt": 1,
              "finishedAt": 1, "durationSeconds": 1, "version": 1,
@@ -125,14 +139,35 @@ def diagnostico_ml(db=Depends(obtener_db)):
             "cancelledPurchasesLast30Days": compras_canceladas,
         },
         "recommendationApiToday": {
-            "requests": int(monitoreo.get("requests") or 0),
-            "mlRequests": int(monitoreo.get("mlRequests") or 0),
-            "fallbackRequests": int(monitoreo.get("fallbackRequests") or 0),
-            "categorySlots": int(monitoreo.get("categorySlots") or 0),
+            "available": True,
+            "hasData": inferencia_hoy is not None,
+            "requests": int((inferencia_hoy or {}).get("requests") or 0),
+            "mlRequests": int((inferencia_hoy or {}).get("mlRequests") or 0),
+            "fallbackRequests": int((inferencia_hoy or {}).get("fallbackRequests") or 0),
+            "errors": int((inferencia_hoy or {}).get("errors") or 0),
+            "interestModelRequests": int((inferencia_hoy or {}).get("interestModelRequests") or 0),
+            "conversionModelRequests": int((inferencia_hoy or {}).get("conversionModelRequests") or 0),
+            "latencyMsTotal": (inferencia_hoy or {}).get("latencyMsTotal"),
+            "latencyMsMax": (inferencia_hoy or {}).get("latencyMsMax"),
+            "latencyBuckets": (inferencia_hoy or {}).get("latencyBuckets", {}),
+            "algorithms": (inferencia_hoy or {}).get("algorithms", {}),
+            "errorsByType": (inferencia_hoy or {}).get("errorsByType", {}),
+            "endpoints": (inferencia_hoy or {}).get("endpoints", {}),
+            "placements": (inferencia_hoy or {}).get("placements", {}),
         },
+        "inferenceHistory7Days": inferencia_7d,
+        "modelUsage7Days": uso_modelos_7d,
         "androidOfflineQueue": {
-            "available": False,
-            "reason": "Room es local al dispositivo; el backend solo observa los eventos que ya fueron sincronizados.",
+            "available": True,
+            "hasReports": cola_hoy is not None,
+            "reports": int((cola_hoy or {}).get("reports") or 0),
+            "pendingMax": (cola_hoy or {}).get("pendingMax"),
+            "reportedPendingTotal": (cola_hoy or {}).get("reportedPendingTotal"),
+            "reportedBatchSizeTotal": (cola_hoy or {}).get("reportedBatchSizeTotal"),
+            "oldestPendingAgeSecondsMax": (cola_hoy or {}).get("oldestPendingAgeSecondsMax"),
+            "workerAttemptMax": (cola_hoy or {}).get("workerAttemptMax"),
+            "lastReportedAt": (cola_hoy or {}).get("lastReportedAt"),
+            "reason": None if cola_hoy else "Todavía no se ha recibido una sincronización con diagnóstico de la cola Android.",
         },
         "trainingExecution": {
             "available": True,
