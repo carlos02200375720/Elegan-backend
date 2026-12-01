@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -38,44 +39,53 @@ def recibir_eventos_aprendizaje(
         )
     except HTTPException as error:
         dia = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        db["ml_event_ingestion_metrics"].update_one(
-            {"_id": dia},
-            {"$inc": {"failedBatches": 1,
-                      f"errorsByStatus.{error.status_code}": 1},
-             "$set": {"date": dia, "lastErrorAt": datetime.now(timezone.utc)}},
-            upsert=True,
-        )
+        try:
+            db["ml_event_ingestion_metrics"].update_one(
+                {"_id": dia},
+                {"$inc": {"failedBatches": 1,
+                          f"errorsByStatus.{error.status_code}": 1},
+                 "$set": {"date": dia, "lastErrorAt": datetime.now(timezone.utc)}},
+                upsert=True,
+            )
+        except Exception:
+            logging.getLogger("elegan.ml").exception("Falló la telemetría de errores de ingesta.")
         raise
     dia = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    db["ml_event_ingestion_metrics"].update_one(
-        {"_id": dia},
-        {"$inc": {
-            "batches": 1,
-            "acceptedEvents": int(resultado.get("accepted") or 0),
-            "duplicateEvents": int(resultado.get("duplicates") or 0),
-        },
-         "$set": {"date": dia, "lastReceivedAt": datetime.now(timezone.utc)}},
-        upsert=True,
-    )
+    try:
+        db["ml_event_ingestion_metrics"].update_one(
+            {"_id": dia},
+            {"$inc": {
+                "batches": 1,
+                "acceptedEvents": int(resultado.get("accepted") or 0),
+                "duplicateEvents": int(resultado.get("duplicates") or 0),
+            },
+             "$set": {"date": dia, "lastReceivedAt": datetime.now(timezone.utc)}},
+            upsert=True,
+        )
+    except Exception:
+        logging.getLogger("elegan.ml").exception("Falló la telemetría de ingesta aceptada.")
     if datos.queue_diagnostics is not None:
         queue = datos.queue_diagnostics
         ahora = datetime.now(timezone.utc)
         dia = ahora.strftime("%Y-%m-%d")
-        db["ml_android_queue_metrics"].update_one(
-            {"_id": dia},
-            {
-                "$inc": {
-                    "reports": 1,
-                    "reportedPendingTotal": queue.pending_count,
-                    "reportedBatchSizeTotal": queue.batch_size,
+        try:
+            db["ml_android_queue_metrics"].update_one(
+                {"_id": dia},
+                {
+                    "$inc": {
+                        "reports": 1,
+                        "reportedPendingTotal": queue.pending_count,
+                        "reportedBatchSizeTotal": queue.batch_size,
+                    },
+                    "$max": {
+                        "pendingMax": queue.pending_count,
+                        "oldestPendingAgeSecondsMax": queue.oldest_pending_age_seconds,
+                        "workerAttemptMax": queue.worker_attempt,
+                    },
+                    "$set": {"date": dia, "lastReportedAt": ahora},
                 },
-                "$max": {
-                    "pendingMax": queue.pending_count,
-                    "oldestPendingAgeSecondsMax": queue.oldest_pending_age_seconds,
-                    "workerAttemptMax": queue.worker_attempt,
-                },
-                "$set": {"date": dia, "lastReportedAt": ahora},
-            },
-            upsert=True,
-        )
+                upsert=True,
+            )
+        except Exception:
+            logging.getLogger("elegan.ml").exception("Falló la telemetría de la cola Android.")
     return resultado
