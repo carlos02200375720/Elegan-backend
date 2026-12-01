@@ -58,6 +58,13 @@ def _evaluate(weights: list[float], rows: list[dict], catalog_count: int = 0) ->
 
     positives = sum(labels)
     negatives = len(labels) - positives
+    prevalence = max(1e-12, min(1.0 - 1e-12, positives / len(labels)))
+    baseline_log_loss = -sum(
+        label * math.log(prevalence) + (1 - label) * math.log(1 - prevalence)
+        for label in labels
+    ) / len(labels)
+    baseline_brier = sum((prevalence - label) ** 2 for label in labels) / len(labels)
+    model_brier = sum((probability - label) ** 2 for probability, label in zip(probabilities, labels)) / len(labels)
     auc = None
     if positives and negatives:
         ranked = sorted(zip(probabilities, labels), key=lambda item: item[0])
@@ -80,6 +87,11 @@ def _evaluate(weights: list[float], rows: list[dict], catalog_count: int = 0) ->
         "precision": round(tp / max(1, tp + fp), 4),
         "recall": round(tp / max(1, tp + fn), 4),
         "logLoss": round(loss / len(rows), 6),
+        "baselineLogLoss": round(baseline_log_loss, 6),
+        "logLossImprovementVsPrevalence": round(baseline_log_loss - loss / len(rows), 6),
+        "brierScore": round(model_brier, 6),
+        "baselineBrierScore": round(baseline_brier, 6),
+        "brierImprovementVsPrevalence": round(baseline_brier - model_brier, 6),
         "aucRoc": round(auc, 4) if auc is not None else None,
         "productCoverage": round(len(unique_products) / max(1, catalog_count), 4),
         "categoryDiversity": round(len(unique_categories) / max(1, len(unique_products)), 4),
