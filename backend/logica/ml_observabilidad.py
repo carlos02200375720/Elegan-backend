@@ -27,7 +27,6 @@ def registrar_inferencia_recomendacion(
             f"placements.{placement}": 1,
             f"algorithms.{algoritmo}": 1,
             "latencyMsTotal": max(0, round(duracion_ms, 3)),
-            "latencyMsMax": max(0, round(duracion_ms, 3)),
         }
         if error_tipo:
             campos["errors"] = 1
@@ -55,7 +54,9 @@ def registrar_inferencia_recomendacion(
         campos[f"latencyBuckets.{bucket}"] = 1
         db["ml_inference_metrics"].update_one(
             {"_id": dia},
-            {"$inc": campos, "$set": {"date": dia, "lastObservedAt": ahora}},
+            {"$inc": campos,
+             "$max": {"latencyMsMax": max(0, round(duracion_ms, 3))},
+             "$set": {"date": dia, "lastObservedAt": ahora}},
             upsert=True,
         )
         if interes or conversion:
