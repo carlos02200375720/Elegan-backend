@@ -223,7 +223,6 @@ async def lifespan(application: FastAPI):
             await asyncio.gather(recommendation_task, return_exceptions=True)
         ml_task = getattr(application.state, "ml_training_startup_task", None)
         if ml_task is not None and not ml_task.done():
-            ml_task.cancel()
             await asyncio.gather(ml_task, return_exceptions=True)
         await detener_observador_eventos()
         mongo_client.close()
