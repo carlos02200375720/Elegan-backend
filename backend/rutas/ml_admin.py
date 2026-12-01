@@ -33,10 +33,11 @@ def estado_modelo_ml(db=Depends(obtener_db)):
         {"_id": 0, "version": 1, "trainedAt": 1, "metrics": 1,
          "samples": 1, "positive": 1, "negative": 1},
     ).sort("trainedAt", -1).limit(10))
+    desde_7d = (datetime.now(timezone.utc) - timedelta(days=6)).strftime("%Y-%m-%d")
     feedback = list(db["ml_recommendation_feedback"].find(
-        {"date": hoy}, {"_id": 0, "date": 1, "modelVersion": 1,
+        {"date": {"$gte": desde_7d}}, {"_id": 0, "date": 1, "modelVersion": 1,
                         "impressions": 1, "clicks": 1}
-    ))
+    ).sort([("date", -1)]).limit(100))
     for item in feedback:
         impressions = int(item.get("impressions") or 0)
         item["observedClickRatio"] = round(int(item.get("clicks") or 0) / impressions, 4) if impressions else 0.0
@@ -101,6 +102,34 @@ def diagnostico_ml(db=Depends(obtener_db)):
     compras_canceladas = compras.count_documents({
         "eventType": "purchase_cancelled", "occurredAt": {"$gte": desde_30}
     })
+    compras_por_version = list(compras.aggregate([
+        {"$match": {
+            "eventType": {"$in": ["purchase_verified", "purchase_cancelled"]},
+            "occurredAt": {"$gte": desde_30},
+            "recommendationAttributions.0": {"$exists": True},
+        }},
+        {"$unwind": "$recommendationAttributions"},
+        {"$match": {"recommendationAttributions.modelVersion": {"$type": "string"}}},
+        {"$group": {
+            "_id": {
+                "orderId": "$orderId",
+                "productId": "$productId",
+                "modelVersion": "$recommendationAttributions.modelVersion",
+                "eventType": "$eventType",
+            },
+            "quantity": {"$max": "$quantity"},
+        }},
+        {"$group": {
+            "_id": {
+                "modelVersion": "$_id.modelVersion",
+                "eventType": "$_id.eventType",
+            },
+            "attributedPurchases": {"$sum": 1},
+            "units": {"$sum": "$quantity"},
+        }},
+        {"$sort": {"_id.modelVersion": 1, "_id.eventType": 1}},
+        {"$limit": 100},
+    ]))
     hoy = ahora.strftime("%Y-%m-%d")
     monitoreo = db["ml_recommendation_monitoring"].find_one(
         {"_id": hoy}, {"_id": 0}
@@ -140,6 +169,15 @@ def diagnostico_ml(db=Depends(obtener_db)):
         "commercialEvents": {
             "verifiedPurchasesLast30Days": compras_verificadas,
             "cancelledPurchasesLast30Days": compras_canceladas,
+            "attributedByModelVersionLast30Days": [
+                {
+                    "modelVersion": row["_id"]["modelVersion"],
+                    "eventType": row["_id"]["eventType"],
+                    "attributedPurchases": row["attributedPurchases"],
+                    "units": row["units"],
+                }
+                for row in compras_por_version
+            ],
         },
         "recommendationApiToday": {
             "available": True,
