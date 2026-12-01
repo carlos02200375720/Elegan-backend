@@ -1,84 +1,119 @@
-"""Reparación idempotente de perfiles individuales desde los eventos fuente."""
+"""Outbox persistente para recuperar proyecciones de perfiles ML."""
 from __future__ import annotations
 
+import hashlib
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any
+
+from pymongo import ASCENDING
 
 from backend.logica.ml_perfiles_usuario import registrar_senal_interes
 
 logger = logging.getLogger("elegan.ml.projection_recovery")
+QUEUE = "ml_profile_projection_queue"
 
 
-def recuperar_proyecciones_perfiles(db: Any, limite: int = 20000) -> dict:
-    """Reaplica eventos recientes; las claves deterministas impiden duplicar puntajes."""
-    desde = datetime.now(timezone.utc) - timedelta(days=90)
-    maximo = max(100, min(int(limite), 50000))
-    proyectados = fallidos = 0
+def inicializar_indices_cola_perfiles_ml(db: Any) -> None:
+    db[QUEUE].create_index(
+        [("status", ASCENDING), ("createdAt", ASCENDING)],
+        name="idx_ml_profile_queue_status_created",
+    )
 
-    eventos = db["learning_events"].find(
-        {
-            "receivedAt": {"$gte": desde},
-            "eventType": {"$in": [
-                "recommendation_click", "add_to_cart", "save", "like", "share",
-                "product_view", "product_impression", "recommendation_impression",
-                "remove_from_cart",
-            ]},
-            "eventId": {"$type": "string"},
-        },
-        {
-            "eventId": 1, "eventType": 1, "userId": 1, "visitorIdHash": 1,
-            "productId": 1, "productCategorySnapshot": 1, "categoryId": 1,
-            "occurredAt": 1,
-        },
-    ).sort("receivedAt", -1).limit(maximo)
 
-    for event in eventos:
+def encolar_proyeccion_perfil(
+    db: Any, source_collection: str, source_field: str, source_id: str,
+) -> str:
+    queue_id = hashlib.sha256(
+        f"{source_collection}:{source_field}:{source_id}".encode("utf-8")
+    ).hexdigest()
+    now = datetime.now(timezone.utc)
+    db[QUEUE].update_one(
+        {"_id": queue_id},
+        {"$setOnInsert": {
+            "sourceCollection": source_collection,
+            "sourceField": source_field,
+            "sourceId": source_id,
+            "status": "pending",
+            "attempts": 0,
+            "createdAt": now,
+        }},
+        upsert=True,
+    )
+    return queue_id
+
+
+def marcar_proyeccion_aplicada(db: Any, queue_id: str) -> None:
+    db[QUEUE].update_one(
+        {"_id": queue_id},
+        {"$set": {"status": "applied", "appliedAt": datetime.now(timezone.utc)}},
+    )
+
+
+def procesar_cola_proyecciones_perfiles(db: Any, limite: int = 5000) -> dict:
+    """Procesa pendientes en lotes; cada proyección admite reintentos sin duplicar señales."""
+    limite = max(1, min(int(limite), 10000))
+    pendientes = list(db[QUEUE].find(
+        {"status": "pending"},
+    ).sort("createdAt", ASCENDING).limit(limite))
+    aplicados = fallidos = inexistentes = 0
+
+    for queued in pendientes:
         try:
-            category = event.get("productCategorySnapshot") or event.get("categoryId")
-            registrar_senal_interes(
-                db, event, event.get("userId"), event.get("visitorIdHash"),
-                {"category": category} if category else None,
-                event.get("occurredAt") or event.get("receivedAt"),
+            source = db[queued["sourceCollection"]].find_one(
+                {queued["sourceField"]: queued["sourceId"]}
             )
-            proyectados += 1
-        except Exception:
-            fallidos += 1
-            logger.exception("No se pudo reconstruir perfil desde evento %s.", event.get("eventId"))
+            if source is None:
+                attempts = int(queued.get("attempts") or 0) + 1
+                db[QUEUE].update_one(
+                    {"_id": queued["_id"]},
+                    {"$inc": {"attempts": 1},
+                     "$set": {"lastAttemptAt": datetime.now(timezone.utc),
+                              "status": "orphaned" if attempts >= 5 else "pending"}},
+                )
+                inexistentes += 1
+                continue
 
-    compras = db["recommendation_events"].find(
-        {
-            "recordedAt": {"$gte": desde},
-            "eventType": {"$in": ["purchase_verified", "purchase_cancelled"]},
-            "userId": {"$type": "string"},
-            "productId": {"$type": "string"},
-        },
-        {
-            "_id": 1, "eventType": 1, "userId": 1, "productId": 1,
-            "occurredAt": 1,
-        },
-    ).sort("recordedAt", -1).limit(maximo)
+            if queued["sourceCollection"] == "learning_events":
+                category = source.get("productCategorySnapshot") or source.get("categoryId")
+                product = {"category": category} if category else None
+                registrar_senal_interes(
+                    db, source, source.get("userId"), source.get("visitorIdHash"),
+                    product, source.get("occurredAt") or source.get("receivedAt"),
+                )
+            elif queued["sourceCollection"] == "recommendation_events":
+                product = db["products"].find_one(
+                    {"_id": source.get("productId")}, {"category": 1}
+                ) or {}
+                registrar_senal_interes(
+                    db, source, source.get("userId"), None, product,
+                    source.get("occurredAt") or source.get("recordedAt"),
+                )
+            else:
+                raise ValueError("UNSUPPORTED_ML_PROFILE_SOURCE")
 
-    for event in compras:
-        try:
-            product = db["products"].find_one(
-                {"_id": event["productId"]}, {"category": 1}
-            ) or {}
-            registrar_senal_interes(
-                db,
-                {"_id": event["_id"], "eventType": event["eventType"],
-                 "productId": event["productId"]},
-                event["userId"], None, product,
-                event.get("occurredAt") or event.get("recordedAt"),
+            marcar_proyeccion_aplicada(db, queued["_id"])
+            aplicados += 1
+        except Exception as exc:
+            attempts = int(queued.get("attempts") or 0) + 1
+            db[QUEUE].update_one(
+                {"_id": queued["_id"]},
+                {"$inc": {"attempts": 1},
+                 "$set": {
+                     "lastAttemptAt": datetime.now(timezone.utc),
+                     "lastErrorType": type(exc).__name__,
+                     "status": "dead_letter" if attempts >= 50 else "pending",
+                 }},
             )
-            proyectados += 1
-        except Exception:
             fallidos += 1
-            logger.exception("No se pudo reconstruir perfil desde compra %s.", event.get("_id"))
+            logger.exception("Falló la proyección ML de cola %s.", queued.get("_id"))
 
     return {
-        "scanned": proyectados + fallidos,
-        "replayed": proyectados,
+        "scanned": len(pendientes),
+        "applied": aplicados,
         "failed": fallidos,
-        "windowDays": 90,
+        "missingSource": inexistentes,
+        "pending": db[QUEUE].count_documents({"status": "pending"}),
+        "deadLetter": db[QUEUE].count_documents({"status": "dead_letter"}),
+        "orphaned": db[QUEUE].count_documents({"status": "orphaned"}),
     }
