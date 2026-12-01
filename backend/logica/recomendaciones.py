@@ -15,6 +15,7 @@ from backend.logica.recomendaciones_puntuacion import (
 )
 from backend.logica.ml_modelo import reordenar_con_modelo
 from backend.logica.ml_conversion_modelo import reordenar_con_modelo_conversion
+from backend.logica.ml_perfiles_usuario import obtener_senales_interes
 
 
 def obtener_recomendaciones(
@@ -185,6 +186,11 @@ def obtener_recomendaciones(
                     except (TypeError, ValueError):
                         pass
 
+    senales_categoria, senales_producto = obtener_senales_interes(
+        db, user_id=user_id, visitor_id=visitor_id
+    )
+    for nombre, puntuacion in senales_categoria.items():
+        afinidad_categoria[nombre] += puntuacion
     candidate_limit = min(len(products), max(limite, 120))
     selected = puntuar_y_seleccionar(
         products=products,
@@ -201,6 +207,7 @@ def obtener_recomendaciones(
         categoria=categoria,
         limite=candidate_limit,
         ahora=ahora,
+        afinidad_producto=senales_producto,
     )
     selected, model_version = reordenar_con_modelo(
         db, selected, dict(afinidad_categoria), precios_usuario, ubicacion
