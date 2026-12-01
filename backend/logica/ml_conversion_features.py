@@ -73,7 +73,10 @@ def obtener_contexto_usuario_conversion(
                     {"paymentMethod": "bank_transfer", "paymentStatus": "verified",
                      "paymentReviewedAt": {"$lt": as_of}},
                     {"paymentMethod": "cash_on_delivery", "status": "entregado",
-                     "deliveredAt": {"$lt": as_of}},
+                     "$or": [
+                         {"deliveredAt": {"$lt": as_of}},
+                         {"deliveredAt": {"$exists": False}, "updatedAt": {"$lt": as_of}},
+                     ]},
                 ],
             },
             {"items.categorySnapshot": 1, "items.priceDOP": 1},
