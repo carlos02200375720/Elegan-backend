@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 from pymongo import ASCENDING
+from backend.logica.eventos_recomendacion_comerciales import intentar_registrar_compra_por_id
 
 CUENTAS = "bank_accounts"
 ORDENES = "orders"
@@ -195,4 +196,7 @@ def revisar_pago_transferencia(db: Any, order_id: str, approved: bool, note: str
         }
 
     with db.client.start_session() as session:
-        return session.with_transaction(ejecutar)
+        resultado = session.with_transaction(ejecutar)
+    if approved and resultado.get("paymentStatus") == "verified":
+        intentar_registrar_compra_por_id(db, order_id)
+    return resultado
