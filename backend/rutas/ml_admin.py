@@ -33,7 +33,7 @@ def estado_modelo_ml(db=Depends(obtener_db)):
         {"_id": 0, "version": 1, "trainedAt": 1, "metrics": 1,
          "samples": 1, "positive": 1, "negative": 1},
     ).sort("trainedAt", -1).limit(10))
-    feedback = list(db["ml_recommendation_feedback").find(
+    feedback = list(db["ml_recommendation_feedback"].find(
         {"date": hoy}, {"_id": 0, "date": 1, "modelVersion": 1,
                         "impressions": 1, "clicks": 1}
     ))
