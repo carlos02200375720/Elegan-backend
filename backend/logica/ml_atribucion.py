@@ -70,6 +70,7 @@ def construir_ejemplos_conversion(
                 compras_por_impresion.setdefault((impression_id, request_id), []).append(purchase)
 
     rows = []
+    featureless_exposures = 0
     attributed_purchase_ids: set[tuple[str, str]] = set()
     for impression_id, impression in exposiciones.items():
         impression_at = _utc(impression.get("occurredAt") or impression.get("receivedAt"))
@@ -116,6 +117,14 @@ def construir_ejemplos_conversion(
                         attributed_purchase_ids.add((str(purchase.get("orderId") or ""), product_id))
                         break
 
+        features = impression.get("conversionFeatures")
+        if (
+            not isinstance(features, list) or len(features) != 12
+            or any(isinstance(value, bool) or not isinstance(value, (int, float))
+                   for value in features)
+        ):
+            featureless_exposures += 1
+            continue
         if purchase_match is None and not permitir_negativos:
             continue
         rows.append({
@@ -123,6 +132,7 @@ def construir_ejemplos_conversion(
             "placement": impression.get("placement"),
             "position": impression.get("position"),
             "modelVersion": impression.get("modelVersion"),
+            "features": [float(value) for value in features],
             "label": 1 if purchase_match else 0,
             "occurredAt": impression_at,
         })
@@ -135,5 +145,7 @@ def construir_ejemplos_conversion(
         "positiveCount": positive,
         "negativeCount": negative,
         "attributedPurchaseCount": len(attributed_purchase_ids),
-        "negativeLabelsComplete": permitir_negativos,
+        "featurelessExposureCount": featureless_exposures,
+        "featureCoverageComplete": featureless_exposures == 0,
+        "negativeLabelsComplete": permitir_negativos and featureless_exposures == 0,
     }
