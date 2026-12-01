@@ -25,6 +25,10 @@ def inicializar_indices_eventos_recomendacion(db: Any) -> None:
         [("userId", ASCENDING), ("occurredAt", ASCENDING)],
         name="idx_recommendation_events_user_time",
     )
+    eventos.create_index(
+        [("eventType", ASCENDING), ("occurredAt", ASCENDING)],
+        name="idx_recommendation_events_type_time",
+    )
 
 
 def pedido_tiene_compra_verificada(order: dict) -> bool:
