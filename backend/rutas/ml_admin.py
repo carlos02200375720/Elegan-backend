@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from backend.middleware.autorizacion import requerir_administrador
 from backend.rutas.autenticacion import obtener_db
@@ -47,3 +47,14 @@ def estado_modelo_ml(db=Depends(obtener_db)):
         "feedbackByVersion": feedback,
         "trainingMode": "external_job",
     }
+
+
+@router_admin_ml.get("/attribution-audit")
+def auditoria_atribucion_recomendaciones(
+    limit: int = Query(default=20000, ge=1000, le=50000),
+    db=Depends(obtener_db),
+):
+    """Métricas agregadas de atribución; no expone eventos ni datos personales."""
+    from backend.logica.ml_atribucion_auditoria import auditar_atribucion_en_db
+
+    return auditar_atribucion_en_db(db, limite=limit)
