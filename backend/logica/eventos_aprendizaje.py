@@ -63,13 +63,15 @@ def registrar_lote_eventos_aprendizaje(
         product_id = str(evento.get("productId") or "").strip() or None
         if tipo in EVENTOS_CON_PRODUCTO and not product_id:
             raise HTTPException(status_code=422, detail="PRODUCT_ID_REQUIRED")
+        producto = None
         if product_id:
             producto = db["products"].find_one(
-                {"_id": product_id, "isActive": True}, {"_id": 1}
+                {"_id": product_id, "isActive": True},
+                {"_id": 1, "category": 1, "price": 1, "createdAt": 1, "isFeatured": 1},
             )
             if producto is None:
                 raise HTTPException(status_code=404, detail="PRODUCT_NOT_FOUND")
-        eventos_preparados.append((evento, tipo, product_id))
+        eventos_preparados.append((evento, tipo, product_id, producto))
 
     ahora = datetime.now(timezone.utc)
     visitor_hash = hashlib.sha256(visitor_id.encode("utf-8")).hexdigest() if visitor_id else None
@@ -86,7 +88,7 @@ def registrar_lote_eventos_aprendizaje(
 
     aceptados = duplicados = 0
     coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
-    for evento, tipo, product_id in eventos_preparados:
+    for evento, tipo, product_id, producto in eventos_preparados:
         ocurrido = evento.get("occurredAt")
         if (
             not isinstance(ocurrido, datetime)
@@ -113,6 +115,12 @@ def registrar_lote_eventos_aprendizaje(
             valor = evento.get(campo)
             if valor is not None:
                 documento[campo] = valor
+        if tipo == "recommendation_impression" and producto is not None:
+            from backend.logica.ml_conversion_features import capturar_features_impresion
+            contexto = {**evento, "userId": user_id}
+            documento["conversionFeatures"] = capturar_features_impresion(
+                db, contexto, producto, ahora
+            )
         try:
             coleccion.insert_one(documento)
             aceptados += 1
