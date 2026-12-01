@@ -10,6 +10,7 @@ from pymongo.collection import Collection
 
 from backend.logica.paginacion import obtener_pagina
 from backend.logica.estados_orden import validar_transicion_orden
+from backend.logica.eventos_recomendacion_comerciales import intentar_registrar_compra_por_id
 
 NOMBRE_COLECCION_ORDENES = "orders"
 NOMBRE_COLECCION_CARRITO = "cart"
@@ -129,7 +130,13 @@ def actualizar_estado_orden(db: Any, order_id: str, status: str) -> dict:
         return formatear_orden(order)
 
     with db.client.start_session() as session:
-        return session.with_transaction(ejecutar)
+        resultado = session.with_transaction(ejecutar)
+    if (
+        status == "entregado"
+        and resultado.get("paymentMethod") == "cash_on_delivery"
+    ):
+        intentar_registrar_compra_por_id(db, order_id)
+    return resultado
 
 def obtener_resumen_productos_vendidos(
     db: Any,
