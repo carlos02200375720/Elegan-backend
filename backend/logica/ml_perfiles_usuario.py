@@ -6,6 +6,18 @@ import math
 from datetime import datetime, timezone
 from typing import Any
 
+from pymongo import ASCENDING, DESCENDING
+
+def inicializar_indices_perfiles_ml(db: Any) -> None:
+    db["ml_user_interest_signals"].create_index(
+        [("identityHash", ASCENDING), ("signalType", ASCENDING)],
+        name="idx_ml_user_signals_identity_type",
+    )
+    db["ml_user_interest_profiles"].create_index(
+        [("lastEventAt", DESCENDING)], name="idx_ml_user_profiles_last_event",
+    )
+
+
 WEIGHTS = {
     "recommendation_click": 8.0,
     "add_to_cart": 10.0,
