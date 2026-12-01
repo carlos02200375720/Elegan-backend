@@ -2,7 +2,9 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from backend.logica.ml_conversion_features import FEATURES_CONVERSION
+from backend.logica.ml_conversion_features import (
+    FEATURES_CONVERSION, capturar_features_impresion,
+)
 from backend.logica.ml_conversion_modelo import (
     entrenar_modelo_conversion, reordenar_con_modelo_conversion,
 )
@@ -49,6 +51,25 @@ class ConversionModelTest(unittest.TestCase):
         }
         value.update(overrides)
         return value
+
+    def test_snapshot_de_entrenamiento_usa_posicion_neutral_independiente_del_orden(self):
+        now = datetime.now(timezone.utc)
+        product = {
+            "_id": "product-1", "category": "ropa", "price": 1200,
+            "createdAt": now - timedelta(days=10), "isFeatured": False,
+        }
+        with patch(
+            "backend.logica.ml_conversion_features.obtener_contexto_usuario_conversion",
+            return_value={"reference_price": 1000.0, "categories": {"ropa": 2}},
+        ):
+            first = capturar_features_impresion(
+                None, {"position": 0, "placement": "home"}, product, now, {}
+            )
+            later = capturar_features_impresion(
+                None, {"position": 29, "placement": "home"}, product, now, {}
+            )
+        self.assertEqual(first, later)
+        self.assertEqual(first[1], 5.0 / 30.0)
 
     def test_no_publica_si_fuentes_o_features_incompletas(self):
         db = FakeDB()
