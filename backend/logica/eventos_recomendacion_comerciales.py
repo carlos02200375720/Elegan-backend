@@ -116,3 +116,15 @@ def intentar_registrar_compra_verificada(db: Any, order: dict) -> None:
             "No se pudo registrar el evento analítico de compra verificada; "
             "la operación comercial ya fue confirmada."
         )
+
+
+def intentar_registrar_compra_por_id(db: Any, order_id: str) -> None:
+    try:
+        order = db["orders"].find_one({"_id": str(order_id)})
+        if order is not None:
+            registrar_compra_verificada(db, order)
+    except Exception:
+        logging.getLogger("elegan.ml").exception(
+            "Falló la lectura o el registro analítico del pedido %s; "
+            "no se altera su estado comercial.", order_id,
+        )
