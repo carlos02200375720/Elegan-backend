@@ -29,11 +29,33 @@ def recibir_eventos_aprendizaje(
         user_id = str(usuario["_id"])
 
     visitor_id = datos.visitor_id
-    resultado = registrar_lote_eventos_aprendizaje(
-        db,
-        [evento.model_dump(by_alias=True, exclude_none=True) for evento in datos.events],
-        user_id=user_id,
-        visitor_id=visitor_id,
+    try:
+        resultado = registrar_lote_eventos_aprendizaje(
+            db,
+            [evento.model_dump(by_alias=True, exclude_none=True) for evento in datos.events],
+            user_id=user_id,
+            visitor_id=visitor_id,
+        )
+    except HTTPException as error:
+        dia = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        db["ml_event_ingestion_metrics"].update_one(
+            {"_id": dia},
+            {"$inc": {"failedBatches": 1,
+                      f"errorsByStatus.{error.status_code}": 1},
+             "$set": {"date": dia, "lastErrorAt": datetime.now(timezone.utc)}},
+            upsert=True,
+        )
+        raise
+    dia = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    db["ml_event_ingestion_metrics"].update_one(
+        {"_id": dia},
+        {"$inc": {
+            "batches": 1,
+            "acceptedEvents": int(resultado.get("accepted") or 0),
+            "duplicateEvents": int(resultado.get("duplicates") or 0),
+        },
+         "$set": {"date": dia, "lastReceivedAt": datetime.now(timezone.utc)}},
+        upsert=True,
     )
     if datos.queue_diagnostics is not None:
         queue = datos.queue_diagnostics
