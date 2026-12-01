@@ -72,7 +72,14 @@ def construir_ejemplos_conversion(
     rows = []
     featureless_exposures = 0
     attributed_purchase_ids: set[tuple[str, str]] = set()
-    for impression_id, impression in exposiciones.items():
+    ordered_exposures = sorted(
+        exposiciones.items(),
+        key=lambda pair: _utc(pair[1].get("occurredAt") or pair[1].get("receivedAt"))
+            or datetime.min.replace(tzinfo=timezone.utc),
+        reverse=True,
+    )
+    attributed_impressions: set[str] = set()
+    for impression_id, impression in ordered_exposures:
         impression_at = _utc(impression.get("occurredAt") or impression.get("receivedAt"))
         if impression_at is None or impression_at > limite:
             continue
@@ -105,6 +112,9 @@ def construir_ejemplos_conversion(
         if click_times and cart_times:
             earliest_purchase = min(cart_times)
             for purchase in compras_por_impresion.get((impression_id, request_id), []):
+                purchase_key = (str(purchase.get("orderId") or ""), product_id)
+                if purchase_key in attributed_purchase_ids or impression_id in attributed_impressions:
+                    continue
                 if (
                     str(purchase.get("productId") or "") != product_id
                     or str(purchase.get("userId") or "") != identity.removeprefix("u:")
@@ -114,7 +124,8 @@ def construir_ejemplos_conversion(
                 if purchase_at and earliest_purchase <= purchase_at <= deadline:
                     if (str(purchase.get("orderId") or ""), product_id) not in anuladas:
                         purchase_match = purchase
-                        attributed_purchase_ids.add((str(purchase.get("orderId") or ""), product_id))
+                        attributed_purchase_ids.add(purchase_key)
+                        attributed_impressions.add(impression_id)
                         break
 
         features = impression.get("conversionFeatures")
