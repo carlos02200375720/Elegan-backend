@@ -14,6 +14,7 @@ from backend.logica.recomendaciones_puntuacion import (
     diversificar_ranking, puntuar_y_seleccionar,
 )
 from backend.logica.ml_modelo import reordenar_con_modelo
+from backend.logica.ml_conversion_modelo import reordenar_con_modelo_conversion
 
 
 def obtener_recomendaciones(
@@ -204,6 +205,9 @@ def obtener_recomendaciones(
     selected, model_version = reordenar_con_modelo(
         db, selected, dict(afinidad_categoria), precios_usuario, ubicacion
     )
+    selected, conversion_model_version = reordenar_con_modelo_conversion(
+        db, selected, dict(afinidad_categoria), precios_usuario, ubicacion
+    )
     selected = diversificar_ranking(selected, limite, max_por_categoria=3)
     selected_ids = [str(item["_id"]) for item in selected]
     full_products = {
@@ -225,6 +229,10 @@ def obtener_recomendaciones(
         ],
         "strategy": "personalizada" if user_id or visitor_id else "popularidad",
         "placement": ubicacion,
-        "rankingAlgorithm": "logistic_ml" if model_version else "hybrid_fallback",
+        "rankingAlgorithm": (
+            "conversion_ml" if conversion_model_version
+            else "interest_ml" if model_version else "hybrid_fallback"
+        ),
         **({"modelVersion": model_version} if model_version else {}),
+        **({"conversionModelVersion": conversion_model_version} if conversion_model_version else {}),
     }
