@@ -206,7 +206,8 @@ def obtener_recomendaciones(
         db, selected, dict(afinidad_categoria), precios_usuario, ubicacion
     )
     selected, conversion_model_version = reordenar_con_modelo_conversion(
-        db, selected, dict(afinidad_categoria), precios_usuario, ubicacion
+        db, selected, user_id=user_id, visitor_id=visitor_id,
+        placement=ubicacion,
     )
     selected = diversificar_ranking(selected, limite, max_por_categoria=3)
     selected_ids = [str(item["_id"]) for item in selected]
