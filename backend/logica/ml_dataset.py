@@ -244,7 +244,12 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         "signalCounts": signal_counts,
         "conversionTrainingReady": False,
         "conversionTrainingReason": "PURCHASE_NEGATIVES_REQUIRE_EXPOSURE_ATTRIBUTION",
-        "verifiedPurchaseEventCount": len(purchase_events),
+        "verifiedPurchaseEventCount": sum(
+            event.get("eventType") == "purchase_verified" for event in purchase_events
+        ),
+        "cancelledPurchaseEventCount": sum(
+            event.get("eventType") == "purchase_cancelled" for event in purchase_events
+        ),
         "purchaseEventSource": "recommendation_events",
         "featuresAreTemporal": True,
     }
