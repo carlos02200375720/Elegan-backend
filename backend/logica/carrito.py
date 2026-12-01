@@ -106,14 +106,30 @@ def agregar_al_carrito(db: Any, user: dict, datos: dict) -> dict:
         "shippingOrigin": metodo_envio.get("origin", "") if metodo_envio else "",
         "allowCashOnDelivery": producto.get("allowCashOnDelivery", True),
     }
+    atribucion = None
+    if datos.get("recommendationRequestId") and datos.get("impressionId") and datos.get("recommendationPlacement"):
+        atribucion = {
+            "recommendationRequestId": str(datos["recommendationRequestId"]),
+            "impressionId": str(datos["impressionId"]),
+            "placement": str(datos["recommendationPlacement"]),
+            "position": datos.get("recommendationPosition"),
+            "modelVersion": datos.get("recommendationModelVersion"),
+            "quantity": cantidad,
+            "addedAt": ahora,
+        }
 
     if existente is not None:
+        cambios = {
+            "$inc": {"quantity": cantidad},
+            "$set": {**snapshot, "updatedAt": ahora},
+        }
+        if atribucion:
+            cambios["$push"] = {
+                "recommendationAttributions": {"$each": [atribucion], "$slice": -10}
+            }
         coleccion.update_one(
             {"_id": existente["_id"], "userId": user_id},
-            {
-                "$inc": {"quantity": cantidad},
-                "$set": {**snapshot, "updatedAt": ahora},
-            },
+            cambios,
         )
         return {"id": str(existente["_id"])}
 
@@ -124,6 +140,7 @@ def agregar_al_carrito(db: Any, user: dict, datos: dict) -> dict:
             **filtro,
             **snapshot,
             "quantity": cantidad,
+            "recommendationAttributions": [atribucion] if atribucion else [],
             "createdAt": ahora,
             "updatedAt": ahora,
         }

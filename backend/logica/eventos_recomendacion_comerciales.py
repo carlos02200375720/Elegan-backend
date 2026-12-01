@@ -63,7 +63,7 @@ def construir_eventos_compra_verificada(order: dict) -> list[dict]:
         occurred_at = datetime.now(timezone.utc)
 
     quantities: dict[str, int] = {}
-    for item in order.get("items", []):
+    for item in order.get("items") or []:
         product_id = str(item.get("productId") or "").strip()
         quantity = item.get("quantity")
         if (
@@ -73,12 +73,34 @@ def construir_eventos_compra_verificada(order: dict) -> list[dict]:
             continue
         quantities[product_id] = quantities.get(product_id, 0) + quantity
 
+    attributions_by_product: dict[str, dict[str, dict]] = {}
+    for item in order.get("items") or []:
+        product_id = str(item.get("productId") or "").strip()
+        if not product_id:
+            continue
+        for attribution in item.get("recommendationAttributions") or []:
+            if not isinstance(attribution, dict):
+                continue
+            request_id = str(attribution.get("recommendationRequestId") or "").strip()
+            impression_id = str(attribution.get("impressionId") or "").strip()
+            if not request_id or not impression_id:
+                continue
+            attributions_by_product.setdefault(product_id, {})[impression_id] = {
+                "recommendationRequestId": request_id,
+                "impressionId": impression_id,
+                "placement": attribution.get("placement"),
+                "position": attribution.get("position"),
+                "modelVersion": attribution.get("modelVersion"),
+                "addedAt": attribution.get("addedAt"),
+                "quantity": attribution.get("quantity"),
+            }
+
     verification = "payment" if method == "bank_transfer" else "delivery"
     return [
         {
             "_id": f"purchase_verified:{order_id}:{product_id}",
             "eventType": "purchase_verified",
-            "eventVersion": 1,
+            "eventVersion": 2,
             "orderId": order_id,
             "userId": user_id,
             "productId": product_id,
@@ -88,7 +110,8 @@ def construir_eventos_compra_verificada(order: dict) -> list[dict]:
             "occurredAt": occurred_at,
             "recordedAt": datetime.now(timezone.utc),
             "source": "checkout",
-            "recommendationAttributed": False,
+            "recommendationAttributions": list(attributions_by_product.get(product_id, {}).values()),
+            "recommendationAttributed": bool(attributions_by_product.get(product_id)),
         }
         for product_id, quantity in quantities.items()
     ]
@@ -146,19 +169,24 @@ def construir_eventos_compra_cancelada(order: dict) -> list[dict]:
     if not isinstance(occurred_at, datetime):
         occurred_at = datetime.now(timezone.utc)
     quantities: dict[str, int] = {}
+    attributions_by_product: dict[str, dict[str, dict]] = {}
     for item in order.get("items") or []:
         product_id = str(item.get("productId") or "").strip()
         quantity = item.get("quantity")
         if product_id and isinstance(quantity, int) and not isinstance(quantity, bool) and quantity > 0:
             quantities[product_id] = quantities.get(product_id, 0) + quantity
+        for attribution in item.get("recommendationAttributions") or []:
+            if isinstance(attribution, dict) and attribution.get("impressionId") and attribution.get("recommendationRequestId"):
+                attributions_by_product.setdefault(product_id, {})[str(attribution["impressionId"])] = dict(attribution)
     return [
         {
             "_id": f"purchase_cancelled:{order_id}:{product_id}",
-            "eventType": "purchase_cancelled", "eventVersion": 1,
+            "eventType": "purchase_cancelled", "eventVersion": 2,
             "orderId": order_id, "userId": user_id, "productId": product_id,
             "quantity": quantity, "paymentMethod": "bank_transfer",
             "occurredAt": occurred_at, "recordedAt": datetime.now(timezone.utc),
             "source": "order_state_transition",
+            "recommendationAttributions": list(attributions_by_product.get(product_id, {}).values()),
         }
         for product_id, quantity in quantities.items()
     ]

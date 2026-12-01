@@ -140,6 +140,7 @@ def crear_orden_pago(db: Any, user: dict, data: dict, idempotency_key: str | Non
                 "shippingMethodName": ship_method.get("name", "") if ship_method else "",
                 "shippingPriceDOP": ship_price,
                 "selectedSize": entry.get("selectedSize"), "selectedColor": entry.get("selectedColor"),
+                "recommendationAttributions": entry.get("recommendationAttributions") or [],
             })
 
         coupon_code = str(data.get("couponCode") or "").strip().upper()

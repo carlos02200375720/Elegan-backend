@@ -59,5 +59,5 @@ def obtener_eventos_compra_recomendacion(db: Any, limite: int = 50000) -> list[d
         {"eventType": {"$in": ["purchase_verified", "purchase_cancelled"]}},
         {"eventType": 1, "orderId": 1, "userId": 1, "productId": 1, "quantity": 1,
          "paymentMethod": 1, "verificationType": 1, "occurredAt": 1,
-         "recommendationAttributed": 1},
+         "recommendationAttributed": 1, "recommendationAttributions": 1},
     ).sort("occurredAt", 1).limit(limite))
