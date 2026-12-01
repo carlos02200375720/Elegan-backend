@@ -241,8 +241,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
 
     conversion_rows = []
     for conversion_row in conversion.get("rows", []):
-        product = products.get(str(conversion_row.get("productId") or ""))
-        if not product:
+        if not conversion_row.get("productId"):
             continue
         placement = str(conversion_row.get("placement") or "home")
         try:
