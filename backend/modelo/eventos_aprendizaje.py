@@ -45,6 +45,15 @@ class EventoAprendizaje(BaseModel):
     occurred_at: datetime | None = Field(default=None, alias="occurredAt")
 
 
+class DiagnosticoColaAndroid(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    pending_count: int = Field(alias="pendingCount", ge=0, le=100000)
+    oldest_pending_age_seconds: int = Field(alias="oldestPendingAgeSeconds", ge=0, le=2592000)
+    worker_attempt: int = Field(alias="workerAttempt", ge=0, le=20)
+    batch_size: int = Field(alias="batchSize", ge=0, le=50)
+
+
 class LoteEventosAprendizaje(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
