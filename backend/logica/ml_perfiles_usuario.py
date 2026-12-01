@@ -48,59 +48,47 @@ def registrar_senal_interes(
     db: Any, evento: dict, user_id: str | None, visitor_hash: str | None,
     producto: dict | None, ocurrido: datetime,
 ) -> None:
-    """Actualiza señales individuales solo después de insertar el evento idempotente."""
+    """Proyecta una señal con clave determinista: repetirla nunca suma dos veces."""
     weight = WEIGHTS.get(str(evento.get("eventType") or ""), 0.0)
     if not weight:
         return
-    identities = []
-    if user_id:
-        identities.append("u:" + str(user_id))
-    elif visitor_hash:
-        identities.append("v:" + str(visitor_hash))
-    if not identities:
+    source_id = str(evento.get("eventId") or evento.get("_id") or "").strip()
+    if not source_id:
+        raise ValueError("ML_SIGNAL_SOURCE_ID_REQUIRED")
+    identity = "u:" + str(user_id) if user_id else (
+        "v:" + str(visitor_hash) if visitor_hash else ""
+    )
+    if not identity:
         return
-
-    category = str(
-        (producto or {}).get("category")
-        or evento.get("categoryId")
-        or ""
-    ).strip()
+    identity_hash = _hash(identity)
+    category = str((producto or {}).get("category") or evento.get("categoryId") or "").strip()
     product_id = str(evento.get("productId") or "").strip()
-    collection = db["ml_user_interest_signals"]
+    signals = []
+    if category:
+        signals.append(("category", category))
+    if product_id:
+        signals.append(("product", product_id))
     now = datetime.now(timezone.utc)
-    for identity in identities:
-        identity_hash = _hash(identity)
-        signals = []
-        if category:
-            signals.append(("category", category, weight))
-        if product_id:
-            signals.append(("product", product_id, weight))
-        for kind, value, score in signals:
-            key = _hash(f"{identity_hash}:{kind}:{value}")
-            collection.update_one(
-                {"_id": key},
-                {
-                    "$setOnInsert": {
-                        "identityHash": identity_hash,
-                        "signalType": kind,
-                        "signalValue": value,
-                        "createdAt": now,
-                    },
-                    "$inc": {"score": score, "eventCount": 1},
-                    "$set": {"lastEventAt": ocurrido, "updatedAt": now},
-                },
-                upsert=True,
-            )
-        db["ml_user_interest_profiles"].update_one(
-            {"_id": identity_hash},
-            {
-                "$setOnInsert": {"createdAt": now},
-                "$inc": {"eventCount": 1, "weightedActivity": weight},
-                "$set": {"lastEventAt": ocurrido, "updatedAt": now,
-                         "identityType": "user" if user_id else "visitor"},
-            },
+    collection = db["ml_user_interest_signals"]
+    for kind, value in signals:
+        key = _hash(":".join((identity_hash, source_id, kind, value)))
+        collection.update_one(
+            {"_id": key},
+            {"$setOnInsert": {
+                "identityHash": identity_hash, "signalType": kind,
+                "signalValue": value, "score": weight, "eventCount": 1,
+                "sourceEventId": source_id, "lastEventAt": ocurrido,
+                "createdAt": now, "updatedAt": now,
+            }},
             upsert=True,
         )
+    db["ml_user_interest_profiles"].update_one(
+        {"_id": identity_hash},
+        {"$setOnInsert": {"createdAt": now},
+         "$max": {"lastEventAt": ocurrido},
+         "$set": {"updatedAt": now, "identityType": "user" if user_id else "visitor"}},
+        upsert=True,
+    )
 
 
 def obtener_senales_interes(
