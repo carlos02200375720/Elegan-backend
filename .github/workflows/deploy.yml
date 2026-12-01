@@ -110,6 +110,57 @@ jobs:
           echo "::error::Cloud Run siguió devolviendo 503 después de 5 intentos."
           exit 1
 
+      - name: Provision scheduled ML Cloud Run Job
+        shell: bash
+        run: |
+          set -euo pipefail
+          service_file="$(mktemp)"
+          job_file="$(mktemp)"
+          trap 'rm -f "$service_file" "$job_file"' EXIT
+          gcloud run services describe "$SERVICE_NAME" --region "$REGION" --project "$PROJECT_ID" --format=json > "$service_file"
+          python - "$service_file" "$job_file" "$IMAGE" <<'PY'
+          import json
+          import sys
+          with open(sys.argv[1], encoding="utf-8") as source:
+              service = json.load(source)
+          template = service.get("spec", {}).get("template", {}).get("spec", {})
+          containers = template.get("containers") or []
+          if not containers:
+              raise SystemExit("::error::No se pudo leer el contenedor de Cloud Run para configurar el Job ML.")
+          env = containers[0].get("env", [])
+          if not any(item.get("name") == "MONGODB_URI" for item in env):
+              raise SystemExit("::error::Cloud Run no expone MONGODB_URI al Job ML; no se copiarán variables incompletas.")
+          container = {
+              "image": sys.argv[3],
+              "command": ["python"],
+              "args": ["-m", "backend.ml_training_job"],
+              "env": env,
+          }
+          if containers[0].get("resources"):
+              container["resources"] = containers[0]["resources"]
+          job = {
+              "apiVersion": "run.googleapis.com/v1",
+              "kind": "Job",
+              "metadata": {"name": "elegan-ml-training"},
+              "spec": {"template": {"spec": {
+                  "taskCount": 1,
+                  "parallelism": 1,
+                  "template": {"spec": {
+                      "serviceAccountName": template.get(
+                          "serviceAccountName",
+                          "elegan-cuenta-servicio@carlos-garcia-509521.iam.gserviceaccount.com"
+                      ),
+                      "maxRetries": 1,
+                      "timeoutSeconds": 3600,
+                      "containers": [container],
+                  }},
+              }}},
+          }
+          with open(sys.argv[2], "w", encoding="utf-8") as target:
+              json.dump(job, target)
+          PY
+          gcloud run jobs replace "$job_file" --region "$REGION" --project "$PROJECT_ID" --quiet
+
       - name: Verify Cloud Run startup, MongoDB and private bucket configuration
         shell: bash
         run: |
