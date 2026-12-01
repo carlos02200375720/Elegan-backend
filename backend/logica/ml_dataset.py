@@ -240,10 +240,6 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         product = products.get(str(conversion_row.get("productId") or ""))
         if not product:
             continue
-        try:
-            price = max(0.0, float(product.get("price") or 0))
-        except (TypeError, ValueError):
-            price = 0.0
         placement = str(conversion_row.get("placement") or "home")
         try:
             position = max(0, min(100, int(conversion_row.get("position") or 0)))
