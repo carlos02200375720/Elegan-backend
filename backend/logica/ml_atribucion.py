@@ -145,6 +145,7 @@ def construir_ejemplos_conversion(
             "placement": impression.get("placement"),
             "position": impression.get("position"),
             "modelVersion": impression.get("modelVersion"),
+            "recommendationRequestId": request_id,
             "features": [float(value) for value in features],
             "label": 1 if purchase_match else 0,
             "occurredAt": impression_at,
