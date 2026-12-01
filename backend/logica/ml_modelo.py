@@ -107,8 +107,8 @@ def _evaluate(
         "categoryDiversity": round(len(unique_categories) / max(1, len(unique_products)), 4),
     }
 
-def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
-    dataset = construir_dataset(db, limite)
+def entrenar_y_publicar(db: Any, limite: int = 100000, dataset: dict | None = None) -> dict:
+    dataset = dataset if dataset is not None else construir_dataset(db, limite)
     rows = dataset["rows"]
     if dataset["positive"] < 20 or dataset["negative"] < 20:
         return {"published": False, "reason": "INSUFFICIENT_LABELS",
