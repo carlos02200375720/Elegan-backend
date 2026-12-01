@@ -92,6 +92,8 @@ def actualizar_estado_orden(db: Any, order_id: str, status: str) -> dict:
                 "reservationStatus": "released",
                 "inventoryReleasedAt": now,
             })
+        elif status == "entregado":
+            changes["deliveredAt"] = now
         elif status == "enviado":
             changes.update({
                 "inventoryReserved": False,
