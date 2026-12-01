@@ -7,7 +7,10 @@ from fastapi import HTTPException
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 
-from backend.logica.ml_perfiles_usuario import registrar_senal_interes
+from backend.logica.ml_perfiles_usuario import WEIGHTS, registrar_senal_interes
+from backend.logica.ml_recuperacion_perfiles import (
+    encolar_proyeccion_perfil, marcar_proyeccion_aplicada,
+)
 
 COLECCION_EVENTOS_APRENDIZAJE = "learning_events"
 
@@ -154,30 +157,39 @@ def registrar_lote_eventos_aprendizaje(
                     "No se pudo capturar el snapshot de conversión; "
                     "el evento se conserva sin usarlo para entrenar."
                 )
+        existente = coleccion.find_one(
+            {"eventId": documento["eventId"]},
+            {"eventType": 1, "userId": 1, "visitorIdHash": 1, "productId": 1},
+        )
+        if existente is not None:
+            misma_identidad = (
+                existente.get("eventType") == tipo
+                and existente.get("productId") == product_id
+                and (
+                    (user_id and existente.get("userId") == user_id)
+                    or (visitor_hash and existente.get("visitorIdHash") == visitor_hash)
+                )
+            )
+            if not misma_identidad:
+                raise HTTPException(status_code=409, detail="EVENT_ID_CONFLICT")
+            if user_id and visitor_hash and not existente.get("userId"):
+                coleccion.update_one(
+                    {"eventId": documento["eventId"], "visitorIdHash": visitor_hash},
+                    {"$set": {"userId": user_id}},
+                )
+            duplicados += 1
+            continue
+
+        queue_id = None
+        if tipo in WEIGHTS:
+            queue_id = encolar_proyeccion_perfil(
+                db, COLECCION_EVENTOS_APRENDIZAJE, "eventId", documento["eventId"]
+            )
         try:
             coleccion.insert_one(documento)
-            try:
-                registrar_senal_interes(
-                    db, {**evento, "eventType": tipo, "productId": product_id,
-                         "categoryId": documento.get("productCategorySnapshot") or evento.get("categoryId")},
-                    user_id, visitor_hash, producto, ocurrido,
-                )
-            except Exception:
-                logging.getLogger("elegan.ml").exception(
-                    "El evento se guardó, pero falló la actualización del perfil individual."
-                )
-            aceptados += 1
-            if tipo in {"recommendation_impression", "recommendation_click"} and documento.get("modelVersion"):
-                dia = ahora.strftime("%Y-%m-%d")
-                version = documento["modelVersion"]
-                campo = "impressions" if tipo == "recommendation_impression" else "clicks"
-                db["ml_recommendation_feedback"].update_one(
-                    {"_id": f"{dia}:{version}"},
-                    {"$inc": {campo: 1},
-                     "$setOnInsert": {"date": dia, "modelVersion": version}},
-                    upsert=True,
-                )
         except DuplicateKeyError:
+            # Una petición concurrente pudo insertar el mismo eventId después
+            # de nuestra lectura; la cola determinista procesará el documento ganador.
             existente = coleccion.find_one(
                 {"eventId": documento["eventId"]},
                 {"eventType": 1, "userId": 1, "visitorIdHash": 1, "productId": 1},
@@ -193,11 +205,29 @@ def registrar_lote_eventos_aprendizaje(
             )
             if not misma_identidad:
                 raise HTTPException(status_code=409, detail="EVENT_ID_CONFLICT")
-            if user_id and visitor_hash and not existente.get("userId"):
-                coleccion.update_one(
-                    {"eventId": documento["eventId"], "visitorIdHash": visitor_hash},
-                    {"$set": {"userId": user_id}},
-                )
             duplicados += 1
+            continue
+
+        if queue_id:
+            try:
+                registrar_senal_interes(
+                    db, documento, user_id, visitor_hash, producto, ocurrido,
+                )
+                marcar_proyeccion_aplicada(db, queue_id)
+            except Exception:
+                logging.getLogger("elegan.ml").exception(
+                    "El evento se guardó; su proyección quedó pendiente en la cola durable."
+                )
+        aceptados += 1
+        if tipo in {"recommendation_impression", "recommendation_click"} and documento.get("modelVersion"):
+            dia = ahora.strftime("%Y-%m-%d")
+            version = documento["modelVersion"]
+            campo = "impressions" if tipo == "recommendation_impression" else "clicks"
+            db["ml_recommendation_feedback"].update_one(
+                {"_id": f"{dia}:{version}"},
+                {"$inc": {campo: 1},
+                 "$setOnInsert": {"date": dia, "modelVersion": version}},
+                upsert=True,
+            )
 
     return {"success": True, "accepted": aceptados, "duplicates": duplicados}
