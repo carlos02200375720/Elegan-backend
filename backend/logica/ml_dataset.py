@@ -139,10 +139,14 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     product_ids = {_product_id(event) for event in events if _product_id(event)}
     for order in orders:
         product_ids.update(_product_id(item) for item in order.get("items", []) if _product_id(item))
+    # El dataset debe poder aprender también de productos que ya se agotaron
+    # o fueron despublicados: excluirlos aquí sesga el histórico hacia el
+    # catálogo vigente. La disponibilidad/stock se aplica al servir candidatos,
+    # no al reconstruir señales históricas.
     products = {
         str(product["_id"]): product
         for product in db["products"].find(
-            {"_id": {"$in": list(product_ids)}, "isActive": True, "stock": {"$gt": 0}},
+            {"_id": {"$in": list(product_ids)}},
             {"_id": 1, "category": 1, "price": 1, "createdAt": 1, "isFeatured": 1},
         )
     }
