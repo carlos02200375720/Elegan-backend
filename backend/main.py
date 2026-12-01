@@ -194,12 +194,16 @@ async def lifespan(application: FastAPI):
             _actualizar_metricas_recomendaciones_periodicamente(database)
         )
         await iniciar_observador_eventos(database)
-        application.state.ml_training_startup_task = asyncio.create_task(
-            asyncio.to_thread(ejecutar_entrenamiento_ml_al_arrancar, database)
+        # Espera el resultado: Cloud Run no debe marcar la instancia lista antes
+        # de que ambos entrenadores hayan terminado su intento de aprendizaje.
+        application.state.ml_training_startup_result = await asyncio.to_thread(
+            ejecutar_entrenamiento_ml_al_arrancar, database
         )
         logger.info(
-            "MongoDB conectado; índices, canal WebSocket y entrenamiento ML de arranque iniciados."
+            "Inicialización ML de arranque finalizada: %s",
+            application.state.ml_training_startup_result,
         )
+        logger.info("MongoDB conectado, índices y canal WebSocket inicializados.")
     except Exception as exc:
         mongo_client.close()
         logger.exception(
@@ -221,9 +225,6 @@ async def lifespan(application: FastAPI):
         if recommendation_task is not None:
             recommendation_task.cancel()
             await asyncio.gather(recommendation_task, return_exceptions=True)
-        ml_task = getattr(application.state, "ml_training_startup_task", None)
-        if ml_task is not None and not ml_task.done():
-            await asyncio.gather(ml_task, return_exceptions=True)
         await detener_observador_eventos()
         mongo_client.close()
 
