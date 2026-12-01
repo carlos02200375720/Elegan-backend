@@ -35,6 +35,8 @@ WEIGHTS = {
     "product_impression": 0.15,
     "recommendation_impression": 0.2,
     "remove_from_cart": -5.0,
+    "purchase_verified": 20.0,
+    "purchase_cancelled": -20.0,
 }
 
 
