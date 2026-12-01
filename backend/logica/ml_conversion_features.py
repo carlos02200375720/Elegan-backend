@@ -69,9 +69,13 @@ def capturar_features_impresion(db: Any, event: dict, product: dict, now: dateti
     reference_price = 0.0
     user_id = str(event.get("userId") or "")
     if user_id:
-        cutoff = now - timedelta(days=90)
+        cutoff = now - timedelta(days=180)
+        identity_filter = {"userId": user_id}
+        visitor_hash = str(event.get("visitorIdHash") or "")
+        if not user_id and visitor_hash:
+            identity_filter = {"visitorIdHash": visitor_hash}
         history = list(db["learning_events"].find(
-            {"userId": user_id, "receivedAt": {"$gte": cutoff},
+            {**identity_filter, "receivedAt": {"$gte": cutoff},
              "productId": {"$exists": True}},
             {"productId": 1},
         ).sort("receivedAt", -1).limit(100))
