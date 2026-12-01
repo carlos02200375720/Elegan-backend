@@ -112,8 +112,8 @@ def construir_diagnostico_ml(db):
             ],
         },
         "recommendationApiToday": {
-            "available": inferencia_hoy is not None,
-            "hasData": inferencia_hoy is not None,
+            "available": bool(inferencia_hoy and int(inferencia_hoy.get("requests") or 0) > 0),
+            "hasData": bool(inferencia_hoy and int(inferencia_hoy.get("requests") or 0) > 0),
             "requests": int((inferencia_hoy or {}).get("requests") or 0),
             "mlRequests": int((inferencia_hoy or {}).get("mlRequests") or 0),
             "fallbackRequests": int((inferencia_hoy or {}).get("fallbackRequests") or 0),
@@ -140,8 +140,8 @@ def construir_diagnostico_ml(db):
         "inferenceHistory7Days": inferencia_7d,
         "modelUsage7Days": uso_modelos_7d,
         "androidOfflineQueue": {
-            "available": cola_hoy is not None,
-            "hasReports": cola_hoy is not None,
+            "available": bool(cola_hoy and int(cola_hoy.get("reports") or 0) > 0),
+            "hasReports": bool(cola_hoy and int(cola_hoy.get("reports") or 0) > 0),
             "reports": int((cola_hoy or {}).get("reports") or 0),
             "failureReports": int((cola_hoy or {}).get("failureReports") or 0),
             "failureTypes": (cola_hoy or {}).get("failureTypes", {}),
