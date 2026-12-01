@@ -1,4 +1,5 @@
 import hashlib
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -121,10 +122,16 @@ def registrar_lote_eventos_aprendizaje(
         ):
             from backend.logica.ml_conversion_features import capturar_features_impresion
             contexto = {**evento, "userId": user_id, "visitorIdHash": visitor_hash}
-            documento["conversionFeatures"] = capturar_features_impresion(
-                db, contexto, producto, ocurrido
-            )
-            documento["conversionFeatureSchemaVersion"] = 1
+            try:
+                documento["conversionFeatures"] = capturar_features_impresion(
+                    db, contexto, producto, ocurrido
+                )
+                documento["conversionFeatureSchemaVersion"] = 1
+            except Exception:
+                logging.getLogger("elegan.ml").exception(
+                    "No se pudo capturar el snapshot de conversión; "
+                    "el evento se conserva sin usarlo para entrenar."
+                )
         try:
             coleccion.insert_one(documento)
             aceptados += 1
