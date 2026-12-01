@@ -48,7 +48,10 @@ def obtener_contexto_usuario_conversion(
     as_of = cache.get("context_as_of", now)
     received_limit = received_before or cache.get("received_before") or now
     cutoff = as_of - timedelta(days=180)
-    identity_filter = {"userId": user_id} if user_id else {"visitorIdHash": visitor_hash}
+    if user_id and visitor_hash:
+        identity_filter = {"$or": [{"userId": user_id}, {"visitorIdHash": visitor_hash}]}
+    else:
+        identity_filter = {"userId": user_id} if user_id else {"visitorIdHash": visitor_hash}
     history = list(db["learning_events"].find(
         {
             **identity_filter,
