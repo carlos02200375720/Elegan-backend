@@ -1,8 +1,11 @@
 import unittest
 from datetime import datetime, timezone
 
-from backend.logica.ml_dataset import FEATURES, _features
+from backend.logica.ml_dataset import (
+    ATTRIBUTION_WINDOW_DAYS, FEATURES, POSITIVE_EVENTS, _es_impresion_madura, _features,
+)
 from backend.logica.ml_modelo import _evaluate, _train, _sigmoid
+from backend.logica.recomendaciones_puntuacion import diversificar_ranking
 
 
 class ModeloRecomendadorTest(unittest.TestCase):
@@ -16,12 +19,36 @@ class ModeloRecomendadorTest(unittest.TestCase):
         self.assertEqual(len(vector), len(FEATURES))
         self.assertTrue(all(value == value for value in vector))
 
+    def test_objetivo_de_interes_no_confunde_carrito_con_interes(self):
+        self.assertNotIn("add_to_cart", POSITIVE_EVENTS)
+
+    def test_impresion_solo_es_negativa_despues_de_ventana_completa(self):
+        now = datetime.now(timezone.utc)
+        from datetime import timedelta
+        self.assertTrue(_es_impresion_madura(
+            now - timedelta(days=ATTRIBUTION_WINDOW_DAYS + 1), now
+        ))
+        self.assertFalse(_es_impresion_madura(
+            now - timedelta(days=ATTRIBUTION_WINDOW_DAYS - 1), now
+        ))
+
+    def test_ranking_diversifica_sin_perder_el_orden_relativo(self):
+        products = [
+            {"_id": "a1", "category": "A"},
+            {"_id": "a2", "category": "A"},
+            {"_id": "a3", "category": "A"},
+            {"_id": "a4", "category": "A"},
+            {"_id": "b1", "category": "B"},
+        ]
+        selected = diversificar_ranking(products, limite=4, max_por_categoria=3)
+        self.assertEqual([item["_id"] for item in selected], ["a1", "a2", "a3", "b1"])
+
     def test_entrenamiento_separa_ejemplos_positivos_y_negativos(self):
         rows = []
         for index in range(40):
             rows.append({
                 "features": [1.0, float(index >= 20), float(index >= 20),
-                             0.0, 0.0, 0.0, 0.0],
+                             0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
                 "label": 1 if index >= 20 else 0,
                 "productId": f"p{index % 5}",
                 "category": f"c{index % 2}",
