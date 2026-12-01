@@ -44,6 +44,11 @@ def inicializar_indices_eventos_aprendizaje(db: Any) -> None:
         [("eventType", ASCENDING), ("receivedAt", DESCENDING)],
         name="idx_learning_events_type_received",
     )
+    eventos.create_index(
+        [("impressionId", ASCENDING), ("eventType", ASCENDING)],
+        name="idx_learning_events_impression_type",
+        sparse=True,
+    )
 
 
 def registrar_lote_eventos_aprendizaje(
@@ -52,14 +57,17 @@ def registrar_lote_eventos_aprendizaje(
     if not user_id and not visitor_id:
         raise HTTPException(status_code=422, detail="VISITOR_ID_REQUIRED")
 
-    # Validar el lote completo antes de escribir: un evento inválido no debe
-    # dejar un lote parcialmente persistido.
     eventos_preparados = []
     for evento in eventos:
         tipo = evento["eventType"]
         product_id = str(evento.get("productId") or "").strip() or None
         if tipo in EVENTOS_CON_PRODUCTO and not product_id:
             raise HTTPException(status_code=422, detail="PRODUCT_ID_REQUIRED")
+        if tipo in {"recommendation_impression", "recommendation_click"}:
+            if not evento.get("impressionId") or not evento.get("recommendationRequestId"):
+                raise HTTPException(status_code=422, detail="RECOMMENDATION_CONTEXT_REQUIRED")
+        if tipo == "recommendation_click" and not evento.get("modelVersion"):
+            raise HTTPException(status_code=422, detail="MODEL_VERSION_REQUIRED")
         if product_id:
             producto = db["products"].find_one(
                 {"_id": product_id, "isActive": True}, {"_id": 1}
@@ -80,15 +88,14 @@ def registrar_lote_eventos_aprendizaje(
         enlace = links.find_one({"visitorIdHash": visitor_hash}, {"userId": 1})
         if enlace and enlace.get("userId") != user_id:
             raise HTTPException(status_code=409, detail="VISITOR_IDENTITY_CONFLICT")
-    aceptados = 0
-    duplicados = 0
-    coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
 
+    aceptados = duplicados = 0
+    coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
     for evento, tipo, product_id in eventos_preparados:
         documento = {
             "eventId": evento["eventId"],
             "eventType": tipo,
-            "eventVersion": 1,
+            "eventVersion": 2,
             "receivedAt": ahora,
         }
         if user_id:
@@ -98,11 +105,11 @@ def registrar_lote_eventos_aprendizaje(
         for campo in (
             "productId", "categoryId", "sessionId", "placement",
             "source", "position", "resultCount", "queryLength", "modelVersion",
+            "recommendationRequestId", "impressionId",
         ):
             valor = evento.get(campo)
             if valor is not None:
                 documento[campo] = valor
-
         try:
             coleccion.insert_one(documento)
             aceptados += 1
@@ -139,8 +146,4 @@ def registrar_lote_eventos_aprendizaje(
                 )
             duplicados += 1
 
-    return {
-        "success": True,
-        "accepted": aceptados,
-        "duplicates": duplicados,
-    }
+    return {"success": True, "accepted": aceptados, "duplicates": duplicados}
