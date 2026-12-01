@@ -283,7 +283,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         "conversionPositiveCount": conversion["positiveCount"],
         "conversionNegativeCount": conversion["negativeCount"],
         "conversionAttributionValidCount": conversion["attributedPurchaseCount"],
-        "conversionNegativeLabelsComplete": conversion["negativeLabelsComplete"],
+        "conversionNegativeLabelsComplete": conversion["negativeLabelsComplete"] and fuentes_conversion_completas,\n        "conversionSourcesComplete": fuentes_conversion_completas,
         "conversionTrainingReady": False,
         "conversionTrainingReason": (
             "DEDICATED_CONVERSION_MODEL_REQUIRES_EVALUATION"
