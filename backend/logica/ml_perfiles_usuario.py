@@ -13,8 +13,15 @@ def inicializar_indices_perfiles_ml(db: Any) -> None:
         [("identityHash", ASCENDING), ("signalType", ASCENDING)],
         name="idx_ml_user_signals_identity_type",
     )
+    db["ml_user_interest_signals"].create_index(
+        [("identityHash", ASCENDING), ("lastEventAt", DESCENDING)],
+        name="idx_ml_user_signals_recent",
+    )
     db["ml_user_interest_profiles"].create_index(
         [("lastEventAt", DESCENDING)], name="idx_ml_user_profiles_last_event",
+    )
+    db["ml_user_interest_profiles"].create_index(
+        [("identityType", ASCENDING)], name="idx_ml_user_profiles_identity_type",
     )
 
 
