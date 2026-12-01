@@ -26,6 +26,14 @@ class EventoAprendizaje(BaseModel):
     product_id: str | None = Field(default=None, alias="productId", max_length=128)
     category_id: str | None = Field(default=None, alias="categoryId", max_length=128)
     session_id: str | None = Field(default=None, alias="sessionId", max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+    recommendation_request_id: str | None = Field(
+        default=None, alias="recommendationRequestId", max_length=128,
+        pattern=r"^[A-Za-z0-9._:-]+$",
+    )
+    impression_id: str | None = Field(
+        default=None, alias="impressionId", max_length=128,
+        pattern=r"^[A-Za-z0-9._:-]+$",
+    )
     placement: Literal["home", "catalog", "detail", "recommendations", "search"] | None = None
     source: Literal["direct", "recommendation", "category", "search", "share"] | None = None
     position: int | None = Field(default=None, ge=0, le=1000)
