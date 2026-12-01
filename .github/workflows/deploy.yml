@@ -165,6 +165,12 @@ jobs:
           PY
           gcloud run jobs replace "$job_file" --region "$REGION" --project "$PROJECT_ID" --quiet
 
+      - name: Execute initial ML job and verify MongoDB access
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud run jobs execute elegan-ml-training --region "$REGION" --project "$PROJECT_ID" --wait
+
       - name: Verify Cloud Run startup, MongoDB and private bucket configuration
         shell: bash
         run: |
