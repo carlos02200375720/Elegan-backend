@@ -18,6 +18,7 @@ def puntuar_y_seleccionar(
     categoria: str | None,
     limite: int,
     ahora: datetime,
+    afinidad_producto: dict[str, float] | None = None,
 ) -> list[dict]:
     precio_referencia = (
         sorted(precios_usuario)[len(precios_usuario) // 2]
@@ -38,7 +39,9 @@ def puntuar_y_seleccionar(
         )
         score = 7.0 * log1p(units) + 2.0 * log1p(engagement)
         if (user_id or visitor_id) and cat:
-            score += min(24.0, 4.0 * log1p(afinidad_categoria.get(cat, 0)))
+            score += min(24.0, 4.0 * log1p(max(0.0, afinidad_categoria.get(cat, 0))))
+        if user_id or visitor_id:
+            score += min(32.0, 5.0 * log1p(max(0.0, (afinidad_producto or {}).get(product_id, 0.0))))
         if categoria and cat == categoria:
             score += 12.0
         if precio_referencia > 0:
