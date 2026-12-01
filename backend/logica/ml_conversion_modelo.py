@@ -57,7 +57,7 @@ def _valid_rows(rows: list[dict]) -> bool:
     return True
 
 
-def _fit(rows: list[dict], epochs: int = 800, learning_rate: float = 0.05) -> list[float]:
+def _fit(rows: list[dict], epochs: int = 250, learning_rate: float = 0.05) -> list[float]:
     weights = [0.0] * len(FEATURES_CONVERSION)
     count = float(len(rows))
     for _ in range(epochs):
