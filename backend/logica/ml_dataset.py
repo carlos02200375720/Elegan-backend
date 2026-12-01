@@ -96,7 +96,8 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         {"productId": {"$exists": True}, "receivedAt": {"$type": "date"}},
         {"eventId": 1, "eventType": 1, "userId": 1, "visitorIdHash": 1,
          "productId": 1, "sessionId": 1, "receivedAt": 1, "occurredAt": 1, "placement": 1,
-         "impressionId": 1, "recommendationRequestId": 1},
+         "impressionId": 1, "recommendationRequestId": 1,
+         "conversionFeatures": 1, "conversionFeatureSchemaVersion": 1},
     ).sort("receivedAt", -1).limit(limite_eventos))
     eventos_aprendizaje_truncados = len(events) >= limite_eventos
     events.extend(obtener_eventos_interacciones(db, max(1000, min(50000, limite_eventos // 5))))
