@@ -15,6 +15,7 @@ from backend.logica.ml_dataset import _global_stats, construir_dataset
 VERSION_ESQUEMA_FEATURES = 1
 MIN_POSITIVOS = 100
 MIN_NEGATIVOS = 100
+MAX_FILAS_ENTRENAMIENTO = 25000
 EDAD_MAXIMA_MODELO_DIAS = 45
 
 
@@ -97,11 +98,45 @@ def _evaluate(weights: list[float], rows: list[dict], baseline: float) -> dict:
         bounded = max(1e-12, min(1 - 1e-12, probability))
         loss -= label * math.log(bounded) + (1 - label) * math.log(1 - bounded)
         brier += (probability - label) ** 2
+    groups: dict[str, list[tuple[float, int, int]]] = {}
+    for probability, row in zip([item[0] for item in scored], rows):
+        request_id = str(row.get("recommendationRequestId") or "")
+        if request_id:
+            try:
+                position = int(row.get("position") or 0)
+            except (TypeError, ValueError):
+                position = 0
+            groups.setdefault(request_id, []).append(
+                (probability, int(row["label"]), position)
+            )
+    ndcg_values = []
+    baseline_ndcg_values = []
+    for group in groups.values():
+        ideal = sorted((label for _, label, _ in group), reverse=True)
+        ideal_dcg = sum(
+            label / math.log2(rank + 2)
+            for rank, label in enumerate(ideal[:5])
+        )
+        if ideal_dcg <= 0:
+            continue
+        predicted = sorted(group, key=lambda item: item[0], reverse=True)[:5]
+        baseline_ranked = sorted(group, key=lambda item: item[2])[:5]
+        ndcg_values.append(sum(
+            label / math.log2(rank + 2)
+            for rank, (_, label, _) in enumerate(predicted)
+        ) / ideal_dcg)
+        baseline_ndcg_values.append(sum(
+            label / math.log2(rank + 2)
+            for rank, (_, label, _) in enumerate(baseline_ranked)
+        ) / ideal_dcg)
     return {
         "samples": len(rows), "positive": positives, "negative": negatives,
         "aucRoc": round(auc, 4), "logLoss": round(loss / len(rows), 6),
         "baselineLogLoss": round(baseline, 6),
         "brierScore": round(brier / len(rows), 6),
+        "ndcgAt5": round(sum(ndcg_values) / len(ndcg_values), 4) if ndcg_values else None,
+        "positionBaselineNdcgAt5": round(sum(baseline_ndcg_values) / len(baseline_ndcg_values), 4) if baseline_ndcg_values else None,
+        "rankingGroups": len(ndcg_values),
     }
 
 
@@ -112,6 +147,7 @@ def entrenar_modelo_conversion(db: Any, limite: int = 100000) -> dict:
         dataset.get("conversionRows", []),
         key=lambda row: _as_utc(row.get("occurredAt")),
     )
+    rows = rows[-MAX_FILAS_ENTRENAMIENTO:]
     positives = sum(row.get("label") == 1 for row in rows)
     negatives = sum(row.get("label") == 0 for row in rows)
     if not dataset.get("conversionNegativeLabelsComplete") or not dataset.get("conversionFeatureCoverageComplete", False):
@@ -125,8 +161,12 @@ def entrenar_modelo_conversion(db: Any, limite: int = 100000) -> dict:
                 "positive": positives, "negative": negatives}
     split = max(1, min(len(rows) - 1, int(len(rows) * 0.8)))
     train_rows, test_rows = rows[:split], rows[split:]
-    if (len({int(row["label"]) for row in train_rows}) < 2
-            or len({int(row["label"]) for row in test_rows}) < 2):
+    train_positive = sum(int(row["label"]) == 1 for row in train_rows)
+    train_negative = len(train_rows) - train_positive
+    test_positive = sum(int(row["label"]) == 1 for row in test_rows)
+    test_negative = len(test_rows) - test_positive
+    if (train_positive < 80 or train_negative < 80
+            or test_positive < 20 or test_negative < 20):
         return {"published": False, "reason": "INVALID_TEMPORAL_SPLIT",
                 "positive": positives, "negative": negatives}
     weights = _fit(train_rows)
