@@ -1,4 +1,4 @@
-"""Ejecución coordinada del aprendizaje ML al iniciar el backend."""
+"""Ejecución coordinada del aprendizaje ML en un trabajo programado."""
 from __future__ import annotations
 
 import logging
@@ -12,7 +12,7 @@ from backend.logica.ml_conversion_modelo import entrenar_modelo_conversion
 
 logger = logging.getLogger("elegan.ml.training")
 
-LOCK_ID = "backend_startup_training"
+LOCK_ID = "scheduled_ml_training"
 LOCK_LEASE = timedelta(hours=3)
 SUCCESS_COOLDOWN = timedelta(hours=6)
 FAILURE_COOLDOWN = timedelta(minutes=15)
@@ -27,13 +27,13 @@ def _registrar_inicio(db: Any, model: str, run_id: str, started_at: datetime):
         "_id": run_id,
         "runId": run_id,
         "model": model,
-        "trigger": "backend_startup",
+        "trigger": "scheduled_cloud_run_job",
         "status": "started",
         "startedAt": started_at,
     })
 
 
-def _ejecutar_modelo(db: Any, model: str, trainer, dataset: dict) -> bool:
+def _ejecutar_modelo(db: Any, model: str, trainer, dataset: dict) -> dict:
     run_id = str(uuid.uuid4())
     started_at = _ahora()
     try:
@@ -78,7 +78,7 @@ def _ejecutar_modelo(db: Any, model: str, trainer, dataset: dict) -> bool:
 
 
 def ejecutar_entrenamiento_ml_al_arrancar(db: Any) -> dict:
-    """Ejecuta ambos entrenadores una vez, con exclusión distribuida en MongoDB."""
+    """Ejecuta ambos entrenadores con exclusión y cooldown distribuido en MongoDB."""
     now = _ahora()
     locks = db["ml_training_locks"]
     locks.update_one(
