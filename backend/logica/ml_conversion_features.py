@@ -68,7 +68,7 @@ def capturar_features_impresion(db: Any, event: dict, product: dict, now: dateti
     affinity = 0.0
     reference_price = 0.0
     user_id = str(event.get("userId") or "")
-    if user_id:
+    if user_id or event.get("visitorIdHash"):
         cutoff = now - timedelta(days=180)
         identity_filter = {"userId": user_id}
         visitor_hash = str(event.get("visitorIdHash") or "")
