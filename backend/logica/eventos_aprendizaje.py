@@ -94,6 +94,7 @@ def registrar_lote_eventos_aprendizaje(
         for evento, tipo, _, _ in eventos_preparados
         if tipo == "recommendation_impression"
         and isinstance(evento.get("occurredAt"), datetime)
+        and evento["occurredAt"] <= ahora
         and abs((ahora - evento["occurredAt"]).total_seconds()) <= 900
     ]
     feature_cache: dict = {
