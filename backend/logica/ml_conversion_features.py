@@ -13,7 +13,7 @@ FEATURES_CONVERSION = (
 )
 PESOS_HISTORIAL = {
     "like": 3, "save": 4, "share": 1,
-    "add_to_cart": 5, "product_view": 2, "purchase": 5,
+    "add_to_cart": 5, "product_view": 2, "recommendation_click": 2, "purchase": 5,
 }
 
 
@@ -71,6 +71,7 @@ def obtener_contexto_usuario_conversion(
                 "createdAt": {"$gte": cutoff, "$lt": as_of},
                 "$or": [
                     {"paymentMethod": "bank_transfer", "paymentStatus": "verified",
+                     "status": {"$in": ["confirmado", "en_proceso", "enviado", "entregado"]},
                      "paymentReviewedAt": {"$lt": as_of}},
                     {"paymentMethod": "cash_on_delivery", "status": "entregado",
                      "$or": [
