@@ -57,8 +57,14 @@ def construir_vector_conversion(
 
 def capturar_features_impresion(db: Any, event: dict, product: dict, now: datetime) -> list[float]:
     """Congela en la impresión solo señales disponibles en ese instante."""
-    metrics = db["recommendation_metrics"].find_one({"_id": "global"}) or {}
     product_id = str(product.get("_id") or event.get("productId") or "")
+    projection = {
+        f"{field}.{product_id}": 1
+        for field in ("sales", "likes", "saves", "shares", "views")
+    }
+    metrics = db["recommendation_metrics"].find_one(
+        {"_id": "global"}, projection
+    ) or {}
     sales = _number((metrics.get("sales") or {}).get(product_id))
     engagement = sum(
         _number((metrics.get(field) or {}).get(product_id)) * weight
