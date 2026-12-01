@@ -112,7 +112,7 @@ def construir_diagnostico_ml(db):
             ],
         },
         "recommendationApiToday": {
-            "available": True,
+            "available": inferencia_hoy is not None,
             "hasData": inferencia_hoy is not None,
             "requests": int((inferencia_hoy or {}).get("requests") or 0),
             "mlRequests": int((inferencia_hoy or {}).get("mlRequests") or 0),
@@ -140,7 +140,7 @@ def construir_diagnostico_ml(db):
         "inferenceHistory7Days": inferencia_7d,
         "modelUsage7Days": uso_modelos_7d,
         "androidOfflineQueue": {
-            "available": True,
+            "available": cola_hoy is not None,
             "hasReports": cola_hoy is not None,
             "reports": int((cola_hoy or {}).get("reports") or 0),
             "failureReports": int((cola_hoy or {}).get("failureReports") or 0),
@@ -156,7 +156,8 @@ def construir_diagnostico_ml(db):
             "reason": None if cola_hoy else "Todavía no se ha recibido una sincronización con diagnóstico de la cola Android.",
         },
         "trainingExecution": {
-            "available": True,
+            "available": bool(ejecuciones),
+            "hasRuns": bool(ejecuciones),
             "recentRuns": ejecuciones,
         },
     }
