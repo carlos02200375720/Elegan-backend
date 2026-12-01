@@ -88,3 +88,29 @@ def puntuar_y_seleccionar(
                 break
 
     return selected
+
+
+def diversificar_ranking(
+    products: list[dict], limite: int, max_por_categoria: int = 3,
+) -> list[dict]:
+    """Conserva el orden del ranking y limita la repetición de categorías."""
+    limite = max(1, int(limite))
+    max_por_categoria = max(1, int(max_por_categoria))
+    selected: list[dict] = []
+    deferred: list[dict] = []
+    counts: Counter[str] = Counter()
+    for product in products:
+        category = str(product.get("category") or "").strip()
+        if category and counts[category] >= max_por_categoria:
+            deferred.append(product)
+            continue
+        selected.append(product)
+        if category:
+            counts[category] += 1
+        if len(selected) >= limite:
+            return selected
+    for product in deferred:
+        selected.append(product)
+        if len(selected) >= limite:
+            break
+    return selected
