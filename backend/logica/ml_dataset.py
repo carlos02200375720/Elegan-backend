@@ -255,7 +255,6 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             1.0 if placement == "home" else 0.0,
             1.0 if placement == "catalog" else 0.0,
             1.0 if placement == "detail" else 0.0,
-            math.log1p(price),
         ]
         conversion_rows.append(conversion_row)
 
