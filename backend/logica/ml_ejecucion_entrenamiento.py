@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.logica.ml_modelo import entrenar_y_publicar
+from backend.logica.ml_dataset import construir_dataset
 from backend.logica.ml_conversion_modelo import entrenar_modelo_conversion
 
 logger = logging.getLogger("elegan.ml.training")
@@ -32,12 +33,12 @@ def _registrar_inicio(db: Any, model: str, run_id: str, started_at: datetime):
     })
 
 
-def _ejecutar_modelo(db: Any, model: str, trainer) -> bool:
+def _ejecutar_modelo(db: Any, model: str, trainer, dataset: dict) -> bool:
     run_id = str(uuid.uuid4())
     started_at = _ahora()
     try:
         _registrar_inicio(db, model, run_id, started_at)
-        result = trainer(db)
+        result = trainer(db, dataset=dataset)
         finished_at = _ahora()
         published = bool(result.get("published"))
         update = {
@@ -107,10 +108,38 @@ def ejecutar_entrenamiento_ml_al_arrancar(db: Any) -> dict:
 
     errores = 0
     try:
+        # Una sola lectura consistente del histórico alimenta ambos entrenadores.
+        try:
+            dataset = construir_dataset(db, limite=100000)
+        except Exception as exc:
+            logger.exception("No se pudo construir el dataset compartido de ML.")
+            for model in ("interest", "conversion"):
+                run_id = str(uuid.uuid4())
+                started_at = _ahora()
+                try:
+                    _registrar_inicio(db, model, run_id, started_at)
+                    db["ml_training_runs"].update_one(
+                        {"_id": run_id},
+                        {"$set": {
+                            "status": "failed",
+                            "finishedAt": _ahora(),
+                            "reason": "DATASET_BUILD_FAILED",
+                            "errorType": type(exc).__name__,
+                        }},
+                    )
+                except Exception:
+                    logger.exception("No se pudo registrar el fallo de dataset para %s.", model)
+                errores += 1
+            return {
+                "started": True, "modelsAttempted": 2,
+                "modelsWithExecutionErrors": errores,
+                "reason": "DATASET_BUILD_FAILED",
+            }
+
         # Cada modelo tiene su propio registro y su fallo no impide ejecutar el otro.
-        errores += int(_ejecutar_modelo(db, "interest", entrenar_y_publicar))
+        errores += int(_ejecutar_modelo(db, "interest", entrenar_y_publicar, dataset))
         errores += int(_ejecutar_modelo(
-            db, "conversion", entrenar_modelo_conversion
+            db, "conversion", entrenar_modelo_conversion, dataset
         ))
         return {
             "started": True,
