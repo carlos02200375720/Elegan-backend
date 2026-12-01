@@ -107,7 +107,7 @@ class ConversionModelTest(unittest.TestCase):
     def test_inferencia_usa_fallback_si_modelo_esta_ausente(self):
         db = FakeDB()
         product = {"_id": "p1", "category": "ropa", "price": 1000}
-        ranked, version = reordenar_con_modelo_conversion(db, [product], {}, [], "home")
+        ranked, version = reordenar_con_modelo_conversion(db, [product])
         self.assertEqual(ranked, [product])
         self.assertIsNone(version)
 
