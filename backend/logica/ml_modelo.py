@@ -34,24 +34,56 @@ def _train(rows: list[dict], epochs: int = 350, learning_rate: float = 0.08) -> 
 
 def _evaluate(weights: list[float], rows: list[dict], catalog_count: int = 0) -> dict:
     if not rows:
-        return {"samples": 0, "accuracy": 0.0, "precision": 0.0, "recall": 0.0,
-                "productCoverage": 0.0, "categoryDiversity": 0.0}
+        return {
+            "samples": 0, "accuracy": 0.0, "precision": 0.0, "recall": 0.0,
+            "logLoss": None, "aucRoc": None,
+            "productCoverage": 0.0, "categoryDiversity": 0.0,
+        }
+
+    probabilities = [
+        _sigmoid(sum(w * value for w, value in zip(weights, row["features"])))
+        for row in rows
+    ]
+    labels = [int(row["label"]) for row in rows]
     tp = fp = fn = correct = 0
-    for row in rows:
-        predicted = _sigmoid(sum(w*v for w, v in zip(weights, row["features"]))) >= 0.5
-        actual = row["label"] == 1
-        correct += predicted == actual
-        tp += predicted and actual
-        fp += predicted and not actual
-        fn += (not predicted) and actual
+    loss = 0.0
+    for probability, actual in zip(probabilities, labels):
+        predicted = probability >= 0.5
+        correct += predicted == bool(actual)
+        tp += predicted and bool(actual)
+        fp += predicted and not bool(actual)
+        fn += (not predicted) and bool(actual)
+        bounded = max(1e-12, min(1.0 - 1e-12, probability))
+        loss -= actual * math.log(bounded) + (1 - actual) * math.log(1 - bounded)
+
+    positives = sum(labels)
+    negatives = len(labels) - positives
+    auc = None
+    if positives and negatives:
+        ranked = sorted(zip(probabilities, labels), key=lambda item: item[0])
+        rank_sum = 0.0
+        index = 0
+        while index < len(ranked):
+            end = index + 1
+            while end < len(ranked) and ranked[end][0] == ranked[index][0]:
+                end += 1
+            average_rank = ((index + 1) + end) / 2.0
+            rank_sum += average_rank * sum(label for _, label in ranked[index:end])
+            index = end
+        auc = (rank_sum - positives * (positives + 1) / 2) / (positives * negatives)
+
     unique_products = {str(row.get("productId")) for row in rows if row.get("productId")}
     unique_categories = {str(row.get("category")) for row in rows if row.get("category")}
-    return {"samples": len(rows), "accuracy": round(correct/len(rows), 4),
-            "precision": round(tp/max(1, tp+fp), 4),
-            "recall": round(tp/max(1, tp+fn), 4),
-            "productCoverage": round(len(unique_products)/max(1, catalog_count), 4),
-            "categoryDiversity": round(len(unique_categories)/max(1, len(unique_products)), 4)}
-
+    return {
+        "samples": len(rows),
+        "accuracy": round(correct / len(rows), 4),
+        "precision": round(tp / max(1, tp + fp), 4),
+        "recall": round(tp / max(1, tp + fn), 4),
+        "logLoss": round(loss / len(rows), 6),
+        "aucRoc": round(auc, 4) if auc is not None else None,
+        "productCoverage": round(len(unique_products) / max(1, catalog_count), 4),
+        "categoryDiversity": round(len(unique_categories) / max(1, len(unique_products)), 4),
+    }
 
 def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
     dataset = construir_dataset(db, limite)
@@ -66,7 +98,7 @@ def entrenar_y_publicar(db: Any, limite: int = 100000) -> dict:
                 "positive": dataset["positive"], "negative": dataset["negative"]}
     weights = _train(train_rows)
     metrics = _evaluate(weights, test_rows, dataset.get("catalogCount", 0))
-    if metrics["accuracy"] < 0.5 or metrics["precision"] <= 0:
+    if metrics["aucRoc"] is None or metrics["aucRoc"] < 0.55 or metrics["precision"] <= 0:
         return {"published": False, "reason": "MODEL_QUALITY_GATE_FAILED",
                 "metrics": metrics}
     version = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:8]
