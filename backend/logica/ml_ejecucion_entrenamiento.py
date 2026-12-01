@@ -57,7 +57,7 @@ def _ejecutar_modelo(db: Any, model: str, trainer, dataset: dict) -> bool:
             "Entrenamiento ML %s terminado: status=%s reason=%s version=%s",
             model, update["status"], update["reason"], update["version"],
         )
-        return False
+        return {"status": update["status"], "published": published, "error": False}
     except Exception as exc:
         finished_at = _ahora()
         try:
@@ -74,7 +74,7 @@ def _ejecutar_modelo(db: Any, model: str, trainer, dataset: dict) -> bool:
         except Exception:
             logger.exception("No se pudo guardar el fallo del entrenamiento ML %s.", model)
         logger.exception("Falló el entrenamiento ML del modelo %s.", model)
-        return True
+        return {"status": "failed", "published": False, "error": True}
 
 
 def ejecutar_entrenamiento_ml_al_arrancar(db: Any) -> dict:
@@ -107,6 +107,8 @@ def ejecutar_entrenamiento_ml_al_arrancar(db: Any) -> dict:
         return {"started": False, "reason": "LOCKED_OR_COOLDOWN"}
 
     errores = 0
+    publicaciones = 0
+    resultados = {}
     try:
         # Una sola lectura consistente del histórico alimenta ambos entrenadores.
         try:
@@ -137,14 +139,15 @@ def ejecutar_entrenamiento_ml_al_arrancar(db: Any) -> dict:
             }
 
         # Cada modelo tiene su propio registro y su fallo no impide ejecutar el otro.
-        errores += int(_ejecutar_modelo(db, "interest", entrenar_y_publicar, dataset))
-        errores += int(_ejecutar_modelo(
-            db, "conversion", entrenar_modelo_conversion, dataset
-        ))
+        for model, trainer in (("interest", entrenar_y_publicar), ("conversion", entrenar_modelo_conversion)):
+            result = _ejecutar_modelo(db, model, trainer, dataset)
+            resultados[model] = result["status"]
+            errores += int(result["error"])
+            publicaciones += int(result["published"])
         return {
-            "started": True,
-            "modelsAttempted": 2,
-            "modelsWithExecutionErrors": errores,
+            "started": True, "modelsAttempted": 2,
+            "modelsPublished": publicaciones,
+            "modelsWithExecutionErrors": errores, "results": resultados,
         }
     finally:
         completed_at = _ahora()
@@ -153,9 +156,11 @@ def ejecutar_entrenamiento_ml_al_arrancar(db: Any) -> dict:
             {"$set": {
                 "lockUntil": completed_at,
                 "nextAllowedAt": completed_at + (
-                    FAILURE_COOLDOWN if errores else SUCCESS_COOLDOWN
+                    SUCCESS_COOLDOWN if publicaciones == 2 and errores == 0 else FAILURE_COOLDOWN
                 ),
                 "lastFinishedAt": completed_at,
                 "lastExecutionErrors": errores,
+                "lastModelsPublished": publicaciones,
+                "lastResults": resultados,
             }},
         )
