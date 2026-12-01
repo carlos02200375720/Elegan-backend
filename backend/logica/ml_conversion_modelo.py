@@ -41,9 +41,9 @@ def _as_utc(value: Any) -> datetime:
     return datetime.min.replace(tzinfo=timezone.utc)
 
 
-def entrenar_modelo_conversion(db: Any, limite: int = 100000) -> dict:
+def entrenar_modelo_conversion(db: Any, limite: int = 100000, dataset: dict | None = None) -> dict:
     """Publica solo si hay etiquetas completas y mejora sobre el baseline temporal."""
-    dataset = construir_dataset(db, limite)
+    dataset = dataset if dataset is not None else construir_dataset(db, limite)
     rows = sorted(
         dataset.get("conversionRows", []),
         key=lambda row: _as_utc(row.get("occurredAt")),
