@@ -7,7 +7,10 @@ from datetime import datetime, timedelta, timezone
 from statistics import median
 from typing import Any
 
-from backend.logica.ml_fuentes import obtener_eventos_interacciones, obtener_pedidos_verificados
+from backend.logica.ml_fuentes import (
+    obtener_eventos_compra_recomendacion, obtener_eventos_interacciones,
+    obtener_pedidos_verificados,
+)
 
 FEATURES = (
     "bias", "sales", "engagement", "category_affinity", "price_fit",
@@ -115,6 +118,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     }
     dataset_now = datetime.now(timezone.utc)
     orders = obtener_pedidos_verificados(db)
+    purchase_events = obtener_eventos_compra_recomendacion(db, limite=limite_eventos)
     signal_counts = {
         "recommendationClicks": 0, "productViews": 0, "likes": 0,
         "saves": 0, "shares": 0, "addToCart": 0, "verifiedPurchaseUnits": 0,
@@ -240,5 +244,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         "signalCounts": signal_counts,
         "conversionTrainingReady": False,
         "conversionTrainingReason": "PURCHASE_NEGATIVES_REQUIRE_EXPOSURE_ATTRIBUTION",
+        "verifiedPurchaseEventCount": len(purchase_events),
+        "purchaseEventSource": "recommendation_events",
         "featuresAreTemporal": True,
     }
