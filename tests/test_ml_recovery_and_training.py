@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 from backend.logica.ml_perfiles_usuario import registrar_senal_interes
+from backend.logica.ml_recuperacion_perfiles import encolar_proyeccion_perfil, procesar_cola_proyecciones_perfiles
 from backend.logica.ml_ejecucion_entrenamiento import _ejecutar_modelo
 
 
@@ -72,6 +73,46 @@ class MLProfileRecoveryTest(unittest.TestCase):
                 "user-1", None, {"category": "category-1"},
                 datetime.now(timezone.utc),
             )
+
+
+class FakeCursor:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def sort(self, *_args):
+        return self
+
+    def limit(self, amount):
+        self.rows = self.rows[:amount]
+        return self
+
+    def __iter__(self):
+        return iter(self.rows)
+
+
+class MLProfileQueueTest(unittest.TestCase):
+    def test_enqueue_uses_stable_id_for_retry(self):
+        class QueueCollection:
+            def __init__(self):
+                self.rows = {}
+
+            def update_one(self, query, update, upsert=False):
+                key = query["_id"]
+                if key not in self.rows and upsert:
+                    self.rows[key] = dict(update["$setOnInsert"])
+
+        class QueueDB:
+            def __init__(self):
+                self.queue = QueueCollection()
+
+            def __getitem__(self, name):
+                return self.queue
+
+        db = QueueDB()
+        first = encolar_proyeccion_perfil(db, "learning_events", "eventId", "evt-1")
+        second = encolar_proyeccion_perfil(db, "learning_events", "eventId", "evt-1")
+        self.assertEqual(first, second)
+        self.assertEqual(len(db.queue.rows), 1)
 
 
 class MLTrainingOutcomeTest(unittest.TestCase):
