@@ -63,11 +63,6 @@ def registrar_lote_eventos_aprendizaje(
         product_id = str(evento.get("productId") or "").strip() or None
         if tipo in EVENTOS_CON_PRODUCTO and not product_id:
             raise HTTPException(status_code=422, detail="PRODUCT_ID_REQUIRED")
-        if tipo in {"recommendation_impression", "recommendation_click"}:
-            if not evento.get("impressionId") or not evento.get("recommendationRequestId"):
-                raise HTTPException(status_code=422, detail="RECOMMENDATION_CONTEXT_REQUIRED")
-        if tipo == "recommendation_click" and not evento.get("modelVersion"):
-            raise HTTPException(status_code=422, detail="MODEL_VERSION_REQUIRED")
         if product_id:
             producto = db["products"].find_one(
                 {"_id": product_id, "isActive": True}, {"_id": 1}
