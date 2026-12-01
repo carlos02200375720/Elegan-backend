@@ -60,3 +60,11 @@ class LoteEventosAprendizaje(BaseModel):
     visitor_id: str | None = Field(default=None, alias="visitorId", min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     events: list[EventoAprendizaje] = Field(min_length=1, max_length=50)
     queue_diagnostics: DiagnosticoColaAndroid | None = Field(default=None, alias="queueDiagnostics")
+
+
+class DiagnosticoFalloColaAndroid(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    queue_diagnostics: DiagnosticoColaAndroid = Field(alias="queueDiagnostics")
+    failure_type: Literal["http_client", "http_server", "network"] = Field(alias="failureType")
+    http_status: int | None = Field(default=None, alias="httpStatus", ge=400, le=599)
