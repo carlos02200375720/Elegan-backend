@@ -105,6 +105,9 @@ def diagnostico_ml(db=Depends(obtener_db)):
     monitoreo = db["ml_recommendation_monitoring"].find_one(
         {"_id": hoy}, {"_id": 0}
     ) or {}
+    ingesta_hoy = db["ml_event_ingestion_metrics"].find_one(
+        {"_id": hoy}, {"_id": 0}
+    )
     inferencia_hoy = db["ml_inference_metrics"].find_one(
         {"_id": hoy}, {"_id": 0}
     )
@@ -154,6 +157,15 @@ def diagnostico_ml(db=Depends(obtener_db)):
             "errorsByType": (inferencia_hoy or {}).get("errorsByType", {}),
             "endpoints": (inferencia_hoy or {}).get("endpoints", {}),
             "placements": (inferencia_hoy or {}).get("placements", {}),
+        },
+        "eventIngestionToday": {
+            "hasData": ingesta_hoy is not None,
+            "batches": int((ingesta_hoy or {}).get("batches") or 0),
+            "acceptedEvents": int((ingesta_hoy or {}).get("acceptedEvents") or 0),
+            "duplicateEvents": int((ingesta_hoy or {}).get("duplicateEvents") or 0),
+            "failedBatches": int((ingesta_hoy or {}).get("failedBatches") or 0),
+            "errorsByStatus": (ingesta_hoy or {}).get("errorsByStatus", {}),
+            "lastReceivedAt": (ingesta_hoy or {}).get("lastReceivedAt"),
         },
         "inferenceHistory7Days": inferencia_7d,
         "modelUsage7Days": uso_modelos_7d,
