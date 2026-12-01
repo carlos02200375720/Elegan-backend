@@ -1,0 +1,129 @@
+"""Ejecución coordinada del aprendizaje ML al iniciar el backend."""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from backend.logica.ml_modelo import entrenar_y_publicar
+from backend.logica.ml_conversion_modelo import entrenar_modelo_conversion
+
+logger = logging.getLogger("elegan.ml.training")
+
+LOCK_ID = "backend_startup_training"
+LOCK_LEASE = timedelta(hours=3)
+SUCCESS_COOLDOWN = timedelta(hours=6)
+FAILURE_COOLDOWN = timedelta(minutes=15)
+
+
+def _ahora():
+    return datetime.now(timezone.utc)
+
+
+def _registrar_inicio(db: Any, model: str, run_id: str, started_at: datetime):
+    db["ml_training_runs"].insert_one({
+        "_id": run_id,
+        "runId": run_id,
+        "model": model,
+        "trigger": "backend_startup",
+        "status": "started",
+        "startedAt": started_at,
+    })
+
+
+def _ejecutar_modelo(db: Any, model: str, trainer) -> bool:
+    run_id = str(uuid.uuid4())
+    started_at = _ahora()
+    _registrar_inicio(db, model, run_id, started_at)
+    try:
+        result = trainer(db)
+        finished_at = _ahora()
+        published = bool(result.get("published"))
+        update = {
+            "status": "published" if published else "not_published",
+            "finishedAt": finished_at,
+            "durationSeconds": round((finished_at - started_at).total_seconds(), 3),
+            "reason": result.get("reason"),
+            "version": result.get("version"),
+            "samples": result.get("samples"),
+            "positive": result.get("positive"),
+            "negative": result.get("negative"),
+            "metrics": result.get("metrics"),
+        }
+        db["ml_training_runs"].update_one({"_id": run_id}, {"$set": update})
+        logger.info(
+            "Entrenamiento ML %s terminado: status=%s reason=%s version=%s",
+            model, update["status"], update["reason"], update["version"],
+        )
+        return False
+    except Exception as exc:
+        finished_at = _ahora()
+        db["ml_training_runs"].update_one(
+            {"_id": run_id},
+            {"$set": {
+                "status": "failed",
+                "finishedAt": finished_at,
+                "durationSeconds": round((finished_at - started_at).total_seconds(), 3),
+                "errorType": type(exc).__name__,
+                "reason": "TRAINING_EXECUTION_ERROR",
+            }},
+        )
+        logger.exception("Falló el entrenamiento ML del modelo %s.", model)
+        return True
+
+
+def ejecutar_entrenamiento_ml_al_arrancar(db: Any) -> dict:
+    """Ejecuta ambos entrenadores una vez, con exclusión distribuida en MongoDB."""
+    now = _ahora()
+    locks = db["ml_training_locks"]
+    locks.update_one(
+        {"_id": LOCK_ID},
+        {"$setOnInsert": {"lockUntil": now, "nextAllowedAt": now}},
+        upsert=True,
+    )
+    lock = locks.find_one_and_update(
+        {
+            "_id": LOCK_ID,
+            "lockUntil": {"$lte": now},
+            "nextAllowedAt": {"$lte": now},
+        },
+        {"$set": {
+            "owner": str(uuid.uuid4()),
+            "lockUntil": now + LOCK_LEASE,
+            "lastStartedAt": now,
+        }},
+        return_document=True,
+    )
+    if lock is None:
+        logger.info(
+            "Se omite el entrenamiento ML de arranque: otro proceso tiene el bloqueo "
+            "o todavía está vigente el intervalo entre ejecuciones."
+        )
+        return {"started": False, "reason": "LOCKED_OR_COOLDOWN"}
+
+    errores = 0
+    try:
+        # Cada modelo tiene su propio registro y su fallo no impide ejecutar el otro.
+        errores += int(_ejecutar_modelo(db, "interest", entrenar_y_publicar))
+        errores += int(_ejecutar_modelo(
+            db, "conversion", entrenar_modelo_conversion
+        ))
+        return {
+            "started": True,
+            "modelsAttempted": 2,
+            "modelsWithExecutionErrors": errores,
+        }
+    finally:
+        completed_at = _ahora()
+        locks.update_one(
+            {"_id": LOCK_ID, "owner": lock["owner"]},
+            {"$set": {
+                "lockUntil": completed_at,
+                "nextAllowedAt": completed_at + (
+                    FAILURE_COOLDOWN if errores else SUCCESS_COOLDOWN
+                ),
+                "lastFinishedAt": completed_at,
+                "lastExecutionErrors": errores,
+            }},
+        )
