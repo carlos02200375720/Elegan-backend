@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime, timezone
 
 from backend.logica.eventos_recomendacion_comerciales import (
+    construir_eventos_compra_cancelada,
     construir_eventos_compra_verificada,
     pedido_tiene_compra_verificada,
 )
@@ -54,6 +55,17 @@ class EventosComercialesRecomendacionTest(unittest.TestCase):
     def test_pedido_cancelado_no_genera_compra_verificada(self):
         cancelled = self.pedido(status="cancelado")
         self.assertEqual(construir_eventos_compra_verificada(cancelled), [])
+
+    def test_transferencia_verificada_cancelada_genera_eventos_de_reversion(self):
+        cancelled = self.pedido(status="cancelado")
+        events = construir_eventos_compra_cancelada(cancelled)
+        self.assertEqual(len(events), 2)
+        self.assertTrue(all(event["eventType"] == "purchase_cancelled" for event in events))
+        self.assertTrue(all(event["orderId"] == "order-1" for event in events))
+
+    def test_no_genera_reversion_para_pago_no_verificado(self):
+        pending = self.pedido(paymentStatus="proof_submitted", status="cancelado")
+        self.assertEqual(construir_eventos_compra_cancelada(pending), [])
 
     def test_ignora_items_invalidos(self):
         order = self.pedido(items=[
