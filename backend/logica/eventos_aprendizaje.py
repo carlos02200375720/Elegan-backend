@@ -7,6 +7,8 @@ from fastapi import HTTPException
 from pymongo import ASCENDING, DESCENDING
 from pymongo.errors import DuplicateKeyError
 
+from backend.logica.ml_perfiles_usuario import registrar_senal_interes
+
 COLECCION_EVENTOS_APRENDIZAJE = "learning_events"
 
 EVENTOS_CON_PRODUCTO = {
@@ -154,6 +156,16 @@ def registrar_lote_eventos_aprendizaje(
                 )
         try:
             coleccion.insert_one(documento)
+            try:
+                registrar_senal_interes(
+                    db, {**evento, "eventType": tipo, "productId": product_id,
+                         "categoryId": documento.get("productCategorySnapshot") or evento.get("categoryId")},
+                    user_id, visitor_hash, producto, ocurrido,
+                )
+            except Exception:
+                logging.getLogger("elegan.ml").exception(
+                    "El evento se guardó, pero falló la actualización del perfil individual."
+                )
             aceptados += 1
             if tipo in {"recommendation_impression", "recommendation_click"} and documento.get("modelVersion"):
                 dia = ahora.strftime("%Y-%m-%d")
