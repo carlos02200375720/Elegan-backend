@@ -44,7 +44,7 @@ class AuditoriaAtribucionTest(unittest.TestCase):
                 "placement": "home",
                 "position": 0,
                 "conversionFeatures": [1.0, 0.0, 0.2, 0.5, 0.1, 0.2, 0.3, 0.9, 0.0, 1.0, 0.0, 0.0],
-                "conversionFeatureSchemaVersion": 1,
+                "conversionFeatureSchemaVersion": 2,
                 "occurredAt": impression_at,
                 "receivedAt": impression_at,
             },
