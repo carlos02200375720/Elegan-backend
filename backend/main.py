@@ -59,7 +59,6 @@ from backend.logica.vistas_productos import inicializar_indices_vistas_productos
 from backend.logica.recomendaciones_metricas import actualizar_metricas_recomendaciones
 from backend.logica.eventos_aprendizaje import inicializar_indices_eventos_aprendizaje
 from backend.logica.eventos_recomendacion_comerciales import inicializar_indices_eventos_recomendacion
-from backend.logica.ml_ejecucion_entrenamiento import ejecutar_entrenamiento_ml_al_arrancar
 from backend.logica.ml_perfiles_usuario import inicializar_indices_perfiles_ml
 
 logger = logging.getLogger("elegan")
@@ -106,19 +105,6 @@ async def _actualizar_metricas_recomendaciones_periodicamente(database):
             logger.exception("Falló la actualización de métricas de recomendaciones.")
         await asyncio.sleep(600)
 
-async def _entrenamiento_ml_periodico(database):
-    """Reintenta el aprendizaje supervisado usando el lease/cooldown durable de Mongo."""
-    while True:
-        try:
-            resultado = await asyncio.to_thread(
-                ejecutar_entrenamiento_ml_al_arrancar, database
-            )
-            logger.info("Ciclo periódico de aprendizaje ML: %s", resultado)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("Falló el ciclo periódico de aprendizaje ML; se reintentará.")
-        await asyncio.sleep(900)
 
 
 def _sanitizar_evento_sentry(event, hint):
@@ -210,18 +196,7 @@ async def lifespan(application: FastAPI):
             _actualizar_metricas_recomendaciones_periodicamente(database)
         )
         await iniciar_observador_eventos(database)
-        # Espera el resultado: Cloud Run no debe marcar la instancia lista antes
-        # de que ambos entrenadores hayan terminado su intento de aprendizaje.
-        application.state.ml_training_startup_result = await asyncio.to_thread(
-            ejecutar_entrenamiento_ml_al_arrancar, database
-        )
-        logger.info(
-            "Inicialización ML de arranque finalizada: %s",
-            application.state.ml_training_startup_result,
-        )
-        application.state.ml_training_periodic_task = asyncio.create_task(
-            _entrenamiento_ml_periodico(database)
-        )
+        # ML training runs as a scheduled Cloud Run Job, outside HTTP instance lifecycle.
         logger.info("MongoDB conectado, índices y canal WebSocket inicializados.")
     except Exception as exc:
         mongo_client.close()
@@ -244,10 +219,6 @@ async def lifespan(application: FastAPI):
         if recommendation_task is not None:
             recommendation_task.cancel()
             await asyncio.gather(recommendation_task, return_exceptions=True)
-        ml_task = getattr(application.state, "ml_training_periodic_task", None)
-        if ml_task is not None:
-            ml_task.cancel()
-            await asyncio.gather(ml_task, return_exceptions=True)
         await detener_observador_eventos()
         mongo_client.close()
 
