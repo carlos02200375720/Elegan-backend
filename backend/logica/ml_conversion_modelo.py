@@ -10,8 +10,14 @@ from backend.logica.ml_dataset import construir_dataset
 
 FEATURES_CONVERSION = (
     "bias", "position_normalized", "placement_home",
-    "placement_catalog", "placement_detail", "log_price",
+    "placement_catalog", "placement_detail",
 )
+
+
+def _as_utc(value: Any) -> datetime:
+    if not isinstance(value, datetime):
+        return datetime.min.replace(tzinfo=timezone.utc)
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 def _sigmoid(value: float) -> float:
@@ -77,7 +83,7 @@ def entrenar_modelo_conversion(db: Any, limite: int = 100000) -> dict:
     dataset = construir_dataset(db, limite)
     rows = sorted(
         dataset.get("conversionRows", []),
-        key=lambda row: row.get("occurredAt") or datetime.min.replace(tzinfo=timezone.utc),
+        key=lambda row: _as_utc(row.get("occurredAt")),
     )
     positives = sum(int(row.get("label", 0)) == 1 for row in rows)
     negatives = sum(int(row.get("label", 0)) == 0 for row in rows)
