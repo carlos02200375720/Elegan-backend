@@ -81,6 +81,22 @@ class AtribucionConversionTest(unittest.TestCase):
         self.assertEqual(result["positiveCount"], 0)
         self.assertEqual(result["negativeCount"], 1)
 
+    def test_no_acepta_request_id_distinto_en_evento_de_compra(self):
+        purchase = self.purchase()
+        purchase["recommendationAttributions"][0]["recommendationRequestId"] = "other-request"
+        result = construir_ejemplos_conversion(
+            self.chain(), [purchase], ahora=self.now
+        )
+        self.assertEqual(result["positiveCount"], 0)
+        self.assertEqual(result["negativeCount"], 1)
+
+    def test_no_genera_negativos_si_la_fuente_esta_truncada(self):
+        result = construir_ejemplos_conversion(
+            self.chain(), [], ahora=self.now, permitir_negativos=False
+        )
+        self.assertEqual(result["exposureCount"], 0)
+        self.assertFalse(result["negativeLabelsComplete"])
+
     def test_no_atribuye_si_falta_el_clic(self):
         events = [event for event in self.chain() if event["eventType"] != "recommendation_click"]
         result = construir_ejemplos_conversion(

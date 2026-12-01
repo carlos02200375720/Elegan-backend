@@ -98,6 +98,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
          "productId": 1, "sessionId": 1, "receivedAt": 1, "occurredAt": 1, "placement": 1,
          "impressionId": 1, "recommendationRequestId": 1},
     ).sort("receivedAt", -1).limit(limite_eventos))
+    eventos_aprendizaje_truncados = len(events) >= limite_eventos
     events.extend(obtener_eventos_interacciones(db, max(1000, min(50000, limite_eventos // 5))))
     events.sort(key=lambda event: _utc(event.get("receivedAt")))
 
@@ -121,7 +122,8 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
     purchase_events = obtener_eventos_compra_recomendacion(db, limite=limite_eventos)
     from backend.logica.ml_atribucion import construir_ejemplos_conversion
     conversion = construir_ejemplos_conversion(
-        events, purchase_events, links, dataset_now
+        events, purchase_events, links, dataset_now,
+        permitir_negativos=not eventos_aprendizaje_truncados,
     )
     signal_counts = {
         "recommendationClicks": 0, "productViews": 0, "likes": 0,
@@ -257,6 +259,7 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         "conversionPositiveCount": conversion["positiveCount"],
         "conversionNegativeCount": conversion["negativeCount"],
         "conversionAttributionValidCount": conversion["attributedPurchaseCount"],
+        "conversionNegativeLabelsComplete": conversion["negativeLabelsComplete"],
         "conversionTrainingReady": False,
         "conversionTrainingReason": (
             "DEDICATED_CONVERSION_MODEL_REQUIRES_EVALUATION"

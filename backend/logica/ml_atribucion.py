@@ -27,6 +27,7 @@ def construir_ejemplos_conversion(
     compras: list[dict],
     enlaces_identidad: dict[str, str] | None = None,
     ahora: datetime | None = None,
+    permitir_negativos: bool = True,
 ) -> dict:
     """Etiqueta solo exposiciones maduras y cadenas impresión→clic→carrito→compra."""
     links = enlaces_identidad or {}
@@ -50,7 +51,7 @@ def construir_ejemplos_conversion(
         elif kind == "add_to_cart":
             carritos.setdefault(impression_id, []).append(event)
 
-    compras_por_impresion: dict[str, list[dict]] = {}
+    compras_por_impresion: dict[tuple[str, str], list[dict]] = {}
     anuladas: set[tuple[str, str]] = set()
     for purchase in compras:
         order_id = str(purchase.get("orderId") or "")
@@ -64,8 +65,9 @@ def construir_ejemplos_conversion(
             if not isinstance(attribution, dict):
                 continue
             impression_id = str(attribution.get("impressionId") or "").strip()
-            if impression_id:
-                compras_por_impresion.setdefault(impression_id, []).append(purchase)
+            request_id = str(attribution.get("recommendationRequestId") or "").strip()
+            if impression_id and request_id:
+                compras_por_impresion.setdefault((impression_id, request_id), []).append(purchase)
 
     rows = []
     attributed_purchase_ids: set[tuple[str, str]] = set()
@@ -101,7 +103,7 @@ def construir_ejemplos_conversion(
         purchase_match = None
         if click_times and cart_times:
             earliest_purchase = min(cart_times)
-            for purchase in compras_por_impresion.get(impression_id, []):
+            for purchase in compras_por_impresion.get((impression_id, request_id), []):
                 if (
                     str(purchase.get("productId") or "") != product_id
                     or str(purchase.get("userId") or "") != identity.removeprefix("u:")
@@ -114,6 +116,8 @@ def construir_ejemplos_conversion(
                         attributed_purchase_ids.add((str(purchase.get("orderId") or ""), product_id))
                         break
 
+        if purchase_match is None and not permitir_negativos:
+            continue
         rows.append({
             "productId": product_id,
             "placement": impression.get("placement"),
@@ -131,4 +135,5 @@ def construir_ejemplos_conversion(
         "positiveCount": positive,
         "negativeCount": negative,
         "attributedPurchaseCount": len(attributed_purchase_ids),
+        "negativeLabelsComplete": permitir_negativos,
     }
