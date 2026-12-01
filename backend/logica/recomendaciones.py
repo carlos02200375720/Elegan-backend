@@ -40,6 +40,7 @@ def obtener_recomendaciones(
     metricas = db["recommendation_metrics"].find_one({"_id": "global"}) or {}
     ventas = metricas.get("sales", {})
     candidatos_ids = set(ventas)
+    candidatos_ids.update(senales_producto.keys())
     candidatos_ids.update(_candidatos_por_categoria(db, list(senales_categoria), 250))
     candidatos_ids.update(_ids(list(db["products"].find(
         {"isActive": True, "stock": {"$gt": 0}},
