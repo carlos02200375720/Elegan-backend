@@ -41,7 +41,7 @@ def construir_vector_conversion(
     age_days = max(0.0, (now - created).total_seconds() / 86400)
     return [
         1.0,
-        max(0.0, min(1.0, _number(position) / 100.0)),
+        max(0.0, min(1.0, _number(position) / 30.0)),
         min(1.0, math.log1p(price) / 12.0),
         fit,
         min(1.0, math.log1p(_number(sales)) / 10.0),
@@ -106,7 +106,7 @@ def capturar_features_impresion(
         reference_price = user_context[identity_key]["reference_price"]
         affinity = sum(value == category for value in user_context[identity_key]["categories"])
     try:
-        position = max(0, min(100, int(event.get("position") or 0)))
+        position = max(0, min(30, int(event.get("position") or 0)))
     except (TypeError, ValueError):
         position = 0
     return construir_vector_conversion(
