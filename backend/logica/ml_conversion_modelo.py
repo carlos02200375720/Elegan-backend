@@ -17,7 +17,7 @@ from backend.logica.ml_conversion_evaluacion import (
 )
 from backend.logica.ml_dataset import construir_dataset
 
-VERSION_ESQUEMA_FEATURES = 2
+VERSION_ESQUEMA_FEATURES = 3
 MIN_POSITIVOS = 100
 MIN_NEGATIVOS = 100
 MAX_FILAS_ENTRENAMIENTO = 25000
