@@ -39,7 +39,14 @@ def estado_modelo_ml(db=Depends(obtener_db)):
     for item in feedback:
         impressions = int(item.get("impressions") or 0)
         item["observedClickRatio"] = round(int(item.get("clicks") or 0) / impressions, 4) if impressions else 0.0
+    modelo_conversion = db["ml_conversion_models"].find_one(
+        {"_id": "active_conversion", "active": True},
+        {"_id": 0, "version": 1, "trainedAt": 1, "metrics": 1,
+         "samples": 1, "positive": 1, "negative": 1, "objective": 1},
+    )
     return {
+        "conversionModelAvailable": modelo_conversion is not None,
+        "conversionModel": modelo_conversion,
         "modelAvailable": modelo is not None,
         "model": modelo,
         "history": history,
