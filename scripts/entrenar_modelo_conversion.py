@@ -2,11 +2,13 @@
 """Entrena el modelo de conversión sin tocar el modelo de interés."""
 import json
 import sys
+from datetime import datetime, timezone
 
 from pymongo import MongoClient
 
 from backend.configuracion import settings
 from backend.logica.ml_conversion_modelo import entrenar_modelo_conversion
+from backend.logica.ml_entrenamiento_registro import registrar_ejecucion_entrenamiento
 
 
 def main() -> int:
@@ -20,9 +22,18 @@ def main() -> int:
     )
     try:
         client.admin.command("ping")
-        result = entrenar_modelo_conversion(client[settings.mongodb_database])
+        db = client[settings.mongodb_database]
+        started = datetime.now(timezone.utc)
+        try:
+            result = entrenar_modelo_conversion(db)
+        except Exception as exc:
+            registrar_ejecucion_entrenamiento(
+                db, "conversion", started, {}, type(exc).__name__
+            )
+            raise
+        registrar_ejecucion_entrenamiento(db, "conversion", started, result)
         print(json.dumps(result, ensure_ascii=False, default=str, indent=2))
-        return 0  # La falta de datos suficientes es un resultado esperado, no un fallo del Job.
+        return 0  # Datos insuficientes es un resultado esperado, no un fallo del Job.
     finally:
         client.close()
 
