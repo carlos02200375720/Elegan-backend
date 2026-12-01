@@ -12,7 +12,7 @@ from backend.logica.ml_conversion_features import (
 )
 from backend.logica.ml_dataset import _global_stats, construir_dataset
 
-VERSION_ESQUEMA_FEATURES = 1
+VERSION_ESQUEMA_FEATURES = 2
 MIN_POSITIVOS = 100
 MIN_NEGATIVOS = 100
 MAX_FILAS_ENTRENAMIENTO = 25000
@@ -236,8 +236,10 @@ def reordenar_con_modelo_conversion(
     for position, product in enumerate(products):
         product_id = str(product.get("_id") or "")
         category = str(product.get("category") or "")
+        # Evalúa todos los candidatos en una posición neutral para no premiar
+        # repetidamente a los productos que ya ocupaban los primeros lugares.
         vector = construir_vector_conversion(
-            product, placement, position,
+            product, placement, 5,
             sales.get(product_id, 0), engagement.get(product_id, 0),
             affinity.get(category, 0), reference, now,
         )
