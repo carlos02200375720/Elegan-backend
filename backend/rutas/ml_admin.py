@@ -105,6 +105,12 @@ def diagnostico_ml(db=Depends(obtener_db)):
     monitoreo = db["ml_recommendation_monitoring"].find_one(
         {"_id": hoy}, {"_id": 0}
     ) or {}
+    ejecuciones = list(db["ml_training_runs"].find(
+        {}, {"_id": 0, "model": 1, "status": 1, "startedAt": 1,
+             "finishedAt": 1, "durationSeconds": 1, "version": 1,
+             "reason": 1, "errorType": 1, "samples": 1, "positive": 1,
+             "negative": 1, "metrics": 1}
+    ).sort("startedAt", -1).limit(10))
     return {
         "measuredAt": ahora.isoformat(),
         "windowDays": 30,
@@ -129,8 +135,8 @@ def diagnostico_ml(db=Depends(obtener_db)):
             "reason": "Room es local al dispositivo; el backend solo observa los eventos que ya fueron sincronizados.",
         },
         "trainingExecution": {
-            "available": False,
-            "reason": "El Job externo todavía no persiste su historial en MongoDB.",
+            "available": True,
+            "recentRuns": ejecuciones,
         },
     }
 
