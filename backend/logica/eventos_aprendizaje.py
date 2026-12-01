@@ -137,7 +137,7 @@ def registrar_lote_eventos_aprendizaje(
                 documento["conversionFeatures"] = capturar_features_impresion(
                     db, contexto, producto, ocurrido, feature_cache
                 )
-                documento["conversionFeatureSchemaVersion"] = 2
+                documento["conversionFeatureSchemaVersion"] = 3
             except Exception:
                 logging.getLogger("elegan.ml").exception(
                     "No se pudo capturar el snapshot de conversión; "
