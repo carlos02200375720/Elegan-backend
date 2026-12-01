@@ -55,16 +55,23 @@ def construir_vector_conversion(
     ]
 
 
-def capturar_features_impresion(db: Any, event: dict, product: dict, now: datetime) -> list[float]:
-    """Congela en la impresión solo señales disponibles en ese instante."""
+def capturar_features_impresion(
+    db: Any, event: dict, product: dict, now: datetime,
+    cache: dict | None = None,
+) -> list[float]:
+    """Congela señales de producto y usuario; reutiliza lecturas dentro del lote."""
+    cache = cache if cache is not None else {}
     product_id = str(product.get("_id") or event.get("productId") or "")
-    projection = {
-        f"{field}.{product_id}": 1
-        for field in ("sales", "likes", "saves", "shares", "views")
-    }
-    metrics = db["recommendation_metrics"].find_one(
-        {"_id": "global"}, projection
-    ) or {}
+    product_metrics = cache.setdefault("product_metrics", {})
+    if product_id not in product_metrics:
+        projection = {
+            f"{field}.{product_id}": 1
+            for field in ("sales", "likes", "saves", "shares", "views")
+        }
+        product_metrics[product_id] = db["recommendation_metrics"].find_one(
+            {"_id": "global"}, projection
+        ) or {}
+    metrics = product_metrics[product_id]
     sales = _number((metrics.get("sales") or {}).get(product_id))
     engagement = sum(
         _number((metrics.get(field) or {}).get(product_id)) * weight
@@ -74,26 +81,30 @@ def capturar_features_impresion(db: Any, event: dict, product: dict, now: dateti
     affinity = 0.0
     reference_price = 0.0
     user_id = str(event.get("userId") or "")
-    if user_id or event.get("visitorIdHash"):
-        cutoff = now - timedelta(days=180)
-        identity_filter = {"userId": user_id}
-        visitor_hash = str(event.get("visitorIdHash") or "")
-        if not user_id and visitor_hash:
-            identity_filter = {"visitorIdHash": visitor_hash}
-        history = list(db["learning_events"].find(
-            {**identity_filter, "receivedAt": {"$gte": cutoff},
-             "productId": {"$exists": True}},
-            {"productId": 1},
-        ).sort("receivedAt", -1).limit(100))
-        ids = list({str(row.get("productId")) for row in history if row.get("productId")})
-        if ids:
+    visitor_hash = str(event.get("visitorIdHash") or "")
+    identity_key = "u:" + user_id if user_id else "v:" + visitor_hash
+    user_context = cache.setdefault("user_context", {})
+    if identity_key != "v:":
+        if identity_key not in user_context:
+            cutoff = now - timedelta(days=180)
+            identity_filter = {"userId": user_id} if user_id else {"visitorIdHash": visitor_hash}
+            history = list(db["learning_events"].find(
+                {**identity_filter, "receivedAt": {"$gte": cutoff},
+                 "productId": {"$exists": True}},
+                {"productId": 1},
+            ).sort("receivedAt", -1).limit(100))
+            ids = list({str(row.get("productId")) for row in history if row.get("productId")})
             prior = list(db["products"].find(
                 {"_id": {"$in": ids}},
                 {"category": 1, "price": 1},
-            ))
+            )) if ids else []
             prices = [_number(row.get("price")) for row in prior if _number(row.get("price")) > 0]
-            reference_price = median(prices) if prices else 0.0
-            affinity = sum(str(row.get("category") or "") == category for row in prior)
+            user_context[identity_key] = {
+                "reference_price": median(prices) if prices else 0.0,
+                "categories": [str(row.get("category") or "") for row in prior],
+            }
+        reference_price = user_context[identity_key]["reference_price"]
+        affinity = sum(value == category for value in user_context[identity_key]["categories"])
     try:
         position = max(0, min(100, int(event.get("position") or 0)))
     except (TypeError, ValueError):
