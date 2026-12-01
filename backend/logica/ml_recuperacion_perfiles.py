@@ -20,7 +20,7 @@ def inicializar_indices_cola_perfiles_ml(db: Any) -> None:
         name="idx_ml_profile_queue_status_created",
     )
     db[QUEUE].create_index(
-        "appliedAt", expireAfterSeconds=604800, sparse=True,
+        "appliedAt", expireAfterSeconds=604800,
         name="ttl_ml_profile_queue_applied_7d",
     )
 
