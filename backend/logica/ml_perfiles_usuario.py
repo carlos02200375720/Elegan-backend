@@ -108,7 +108,10 @@ def obtener_senales_interes(
     categories: dict[str, float] = {}
     products: dict[str, float] = {}
     for signal in db["ml_user_interest_signals"].find(
-        {"identityHash": {"$in": identities}},
+        {
+            "identityHash": {"$in": identities},
+            "sourceEventId": {"$exists": True},
+        },
         {"signalType": 1, "signalValue": 1, "score": 1, "lastEventAt": 1},
     ).sort("lastEventAt", DESCENDING).limit(5000):
         last = signal.get("lastEventAt")
