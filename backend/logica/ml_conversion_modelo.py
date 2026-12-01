@@ -162,6 +162,21 @@ def entrenar_modelo_conversion(db: Any, limite: int = 100000) -> dict:
             "samples": len(rows), "positive": positives, "negative": negatives}
 
 
+
+def modelo_conversion_utilizable(model: dict | None, ahora: datetime | None = None) -> bool:
+    if not model or model.get("featureSchemaVersion") != VERSION_ESQUEMA_FEATURES:
+        return False
+    if model.get("features") != list(FEATURES_CONVERSION):
+        return False
+    weights = model.get("weights") or []
+    if len(weights) != len(FEATURES_CONVERSION) or any(
+        not isinstance(value, (int, float)) or not math.isfinite(float(value))
+        for value in weights
+    ):
+        return False
+    age = (_as_utc(ahora or datetime.now(timezone.utc)) - _as_utc(model.get("trainedAt"))).total_seconds()
+    return 0 <= age <= EDAD_MAXIMA_MODELO_DIAS * 86400
+
 def reordenar_con_modelo_conversion(
     db: Any, products: list[dict], affinity: dict,
     reference_prices: list[float], placement: str = "home",
@@ -170,20 +185,9 @@ def reordenar_con_modelo_conversion(
     model = db["ml_conversion_models"].find_one(
         {"_id": "active_conversion", "active": True}
     )
-    if not model or model.get("featureSchemaVersion") != VERSION_ESQUEMA_FEATURES:
+    if not modelo_conversion_utilizable(model):
         return products, None
-    if model.get("features") != list(FEATURES_CONVERSION):
-        return products, None
-    weights = model.get("weights") or []
-    if len(weights) != len(FEATURES_CONVERSION) or any(
-        not isinstance(value, (int, float)) or not math.isfinite(float(value))
-        for value in weights
-    ):
-        return products, None
-    trained_at = _as_utc(model.get("trainedAt"))
-    age = (datetime.now(timezone.utc) - trained_at).total_seconds()
-    if age < 0 or age > EDAD_MAXIMA_MODELO_DIAS * 86400:
-        return products, None
+    weights = model["weights"]
 
     sales, engagement = _global_stats(db)
     reference = median(reference_prices) if reference_prices else 0.0
