@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import median
 from typing import Any
 
@@ -24,6 +24,10 @@ def _utc(value: Any) -> datetime:
     if not isinstance(value, datetime):
         return datetime.min.replace(tzinfo=timezone.utc)
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+def _es_impresion_madura(occurred_at: datetime, now: datetime) -> bool:
+    return occurred_at <= now - timedelta(days=ATTRIBUTION_WINDOW_DAYS)
 
 
 def _identity(event: dict, links: dict | None = None) -> str | None:
