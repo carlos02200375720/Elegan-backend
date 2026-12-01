@@ -50,3 +50,13 @@ class LoteEventosAprendizaje(BaseModel):
 
     visitor_id: str | None = Field(default=None, alias="visitorId", min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     events: list[EventoAprendizaje] = Field(min_length=1, max_length=50)
+    queue_diagnostics: DiagnosticoColaAndroid | None = Field(default=None, alias="queueDiagnostics")
+
+
+class DiagnosticoColaAndroid(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    pending_count: int = Field(alias="pendingCount", ge=0, le=100000)
+    oldest_pending_age_seconds: int = Field(alias="oldestPendingAgeSeconds", ge=0, le=2592000)
+    worker_attempt: int = Field(alias="workerAttempt", ge=0, le=20)
+    batch_size: int = Field(alias="batchSize", ge=0, le=50)
