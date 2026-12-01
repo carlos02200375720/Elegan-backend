@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query
 
 from backend.middleware.autorizacion import requerir_administrador
+from backend.logica.ml_conversion_modelo import modelo_conversion_utilizable
 from backend.rutas.autenticacion import obtener_db
 
 router_admin_ml = APIRouter(
@@ -42,11 +43,22 @@ def estado_modelo_ml(db=Depends(obtener_db)):
     modelo_conversion = db["ml_conversion_models"].find_one(
         {"_id": "active_conversion", "active": True},
         {"_id": 0, "version": 1, "trainedAt": 1, "metrics": 1,
-         "samples": 1, "positive": 1, "negative": 1, "objective": 1},
+         "samples": 1, "positive": 1, "negative": 1, "objective": 1,
+         "featureSchemaVersion": 1, "features": 1, "weights": 1},
+    )
+    conversion_disponible = modelo_conversion_utilizable(modelo_conversion)
+    modelo_conversion_publico = (
+        {key: value for key, value in modelo_conversion.items()
+         if key not in {"features", "weights"}}
+        if modelo_conversion else None
     )
     return {
-        "conversionModelAvailable": modelo_conversion is not None,
-        "conversionModel": modelo_conversion,
+        "conversionModelAvailable": conversion_disponible,
+        "conversionModelState": (
+            "ready" if conversion_disponible
+            else "stale_or_invalid" if modelo_conversion else "not_trained"
+        ),
+        "conversionModel": modelo_conversion_publico,
         "modelAvailable": modelo is not None,
         "model": modelo,
         "history": history,
