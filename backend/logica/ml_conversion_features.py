@@ -144,13 +144,13 @@ def capturar_features_impresion(
         db, user_id, visitor_hash, now, cache,
         received_before=cache.get("received_before") if cache else None,
     )
-    try:
-        position = max(0, min(30, int(event.get("position") or 0)))
-    except (TypeError, ValueError):
-        position = 0
+    # El modelo se entrena y se ejecuta con una posición neutral.
+    # La posición real se conserva como metadato para auditorías y métricas
+    # de ranking, pero no como característica: evita aprender el sesgo
+    # del orden anterior y mantiene paridad entre entrenamiento e inferencia.
     category = str(product.get("category") or "")
     return construir_vector_conversion(
-        product, str(event.get("placement") or "home"), position,
+        product, str(event.get("placement") or "home"), 5,
         context["categories"].get(category, 0),
         context["reference_price"], now,
     )
