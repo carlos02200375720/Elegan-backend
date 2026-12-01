@@ -83,7 +83,7 @@ def construir_ejemplos_conversion(
         impression_at = _utc(impression.get("occurredAt") or impression.get("receivedAt"))
         if impression_at is None or impression_at > limite:
             continue
-        if impression.get("conversionFeatureSchemaVersion") != 2:
+        if impression.get("conversionFeatureSchemaVersion") != 3:
             continue
         product_id = str(impression.get("productId") or "")
         request_id = str(impression.get("recommendationRequestId") or "")
@@ -132,7 +132,7 @@ def construir_ejemplos_conversion(
 
         features = impression.get("conversionFeatures")
         if (
-            not isinstance(features, list) or len(features) != 12
+            not isinstance(features, list) or len(features) != 10
             or any(isinstance(value, bool) or not isinstance(value, (int, float))
                    for value in features)
         ):
