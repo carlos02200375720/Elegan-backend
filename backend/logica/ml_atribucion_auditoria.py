@@ -27,6 +27,7 @@ def auditar_atribucion_en_db(db: Any, limite: int = 20000) -> dict:
             "_id": 0, "eventType": 1, "userId": 1, "visitorIdHash": 1,
             "productId": 1, "recommendationRequestId": 1, "impressionId": 1,
             "placement": 1, "position": 1, "modelVersion": 1,
+            "conversionFeatures": 1, "conversionFeatureSchemaVersion": 1,
             "occurredAt": 1, "receivedAt": 1,
         },
     ).sort("receivedAt", -1).limit(limite + 1)
@@ -100,6 +101,8 @@ def auditar_atribucion_en_db(db: Any, limite: int = 20000) -> dict:
             "attributedPurchases": conversion["attributedPurchaseCount"],
             "positiveExamples": conversion["positiveCount"],
             "negativeExamples": conversion["negativeCount"],
+            "featurelessExposures": conversion["featurelessExposureCount"],
+            "featureCoverageComplete": conversion["featureCoverageComplete"],
             "negativeLabelsComplete": conversion["negativeLabelsComplete"],
         },
         "sourceTruncated": not fuente_completa,
