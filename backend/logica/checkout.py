@@ -135,7 +135,8 @@ def crear_orden_pago(db: Any, user: dict, data: dict, idempotency_key: str | Non
             quantities_by_product[product_id] = quantities_by_product.get(product_id, 0) + qty
             items.append({
                 "productId": product_id, "name": str(product.get("name") or "Producto")[:200],
-                "priceDOP": price, "quantity": qty,
+                "priceDOP": price, "categorySnapshot": str(product.get("category") or ""),
+                "quantity": qty,
                 "shippingMethodId": ship_method.get("id", "") if ship_method else "",
                 "shippingMethodName": ship_method.get("name", "") if ship_method else "",
                 "shippingPriceDOP": ship_price,
