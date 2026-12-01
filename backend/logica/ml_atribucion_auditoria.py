@@ -110,6 +110,10 @@ def auditar_atribucion_en_db(db: Any, limite: int = 20000) -> dict:
         "trainingReason": (
             "AUDIT_SAMPLE_TRUNCATED"
             if not fuente_completa
-            else "REQUIRES_DATA_QUALITY_AND_MODEL_EVALUATION"
+            else "INCOMPLETE_CONVERSION_FEATURE_COVERAGE"
+            if not conversion["featureCoverageComplete"]
+            else "INSUFFICIENT_ATTRIBUTED_CONVERSION_EXAMPLES"
+            if conversion["positiveCount"] < 100 or conversion["negativeCount"] < 100
+            else "REQUIRES_TEMPORAL_MODEL_EVALUATION"
         ),
     }
