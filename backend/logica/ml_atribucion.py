@@ -83,6 +83,8 @@ def construir_ejemplos_conversion(
         impression_at = _utc(impression.get("occurredAt") or impression.get("receivedAt"))
         if impression_at is None or impression_at > limite:
             continue
+        if impression.get("conversionFeatureSchemaVersion") != 1:
+            continue
         product_id = str(impression.get("productId") or "")
         request_id = str(impression.get("recommendationRequestId") or "")
         identity = _identidad(impression, links)
