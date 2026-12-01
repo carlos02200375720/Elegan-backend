@@ -239,23 +239,10 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
                 except (TypeError, ValueError):
                     pass
 
-    conversion_rows = []
-    for conversion_row in conversion.get("rows", []):
-        if not conversion_row.get("productId"):
-            continue
-        placement = str(conversion_row.get("placement") or "home")
-        try:
-            position = max(0, min(100, int(conversion_row.get("position") or 0)))
-        except (TypeError, ValueError):
-            position = 0
-        conversion_row["features"] = [
-            1.0,
-            position / 100.0,
-            1.0 if placement == "home" else 0.0,
-            1.0 if placement == "catalog" else 0.0,
-            1.0 if placement == "detail" else 0.0,
-        ]
-        conversion_rows.append(conversion_row)
+    conversion_rows = [
+        row for row in conversion.get("rows", [])
+        if row.get("productId") and isinstance(row.get("features"), list)
+    ]
 
     rows.sort(key=lambda row: _utc(row["at"]))
     for row in rows:
@@ -283,10 +270,14 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         "conversionNegativeCount": conversion["negativeCount"],
         "conversionAttributionValidCount": conversion["attributedPurchaseCount"],
         "conversionNegativeLabelsComplete": conversion["negativeLabelsComplete"] and fuentes_conversion_completas,
+        "conversionFeatureCoverageComplete": conversion["featureCoverageComplete"],
+        "conversionFeaturelessExposureCount": conversion["featurelessExposureCount"],
         "conversionSourcesComplete": fuentes_conversion_completas,
         "conversionTrainingReady": False,
         "conversionTrainingReason": (
-            "DEDICATED_CONVERSION_MODEL_REQUIRES_EVALUATION"
+            "INCOMPLETE_CONVERSION_FEATURE_COVERAGE"
+            if not conversion["featureCoverageComplete"]
+            else "DEDICATED_CONVERSION_MODEL_REQUIRES_EVALUATION"
             if conversion["positiveCount"] and conversion["negativeCount"]
             else "INSUFFICIENT_ATTRIBUTED_CONVERSION_EXAMPLES"
         ),
