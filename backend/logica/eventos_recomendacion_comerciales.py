@@ -8,6 +8,9 @@ from typing import Any
 from pymongo import ASCENDING
 
 from backend.logica.ml_perfiles_usuario import registrar_senal_interes
+from backend.logica.ml_recuperacion_perfiles import (
+    encolar_proyeccion_perfil, marcar_proyeccion_aplicada,
+)
 
 COLECCION = "recommendation_events"
 ESTADOS_VALIDOS_TRANSFERENCIA = {"confirmado", "en_proceso", "enviado", "entregado"}
@@ -128,22 +131,24 @@ def registrar_compra_verificada(db: Any, order: dict) -> int:
     documents = construir_eventos_compra_verificada(order)
     recorded = 0
     for document in documents:
-        result = db[COLECCION].update_one(
-            {"_id": document["_id"]},
-            {"$setOnInsert": document},
-            upsert=True,
-        )
-        if result.upserted_id is not None:
+        existing = db[COLECCION].find_one({"_id": document["_id"]}, {"_id": 1})
+        if existing is None:
+            queue_id = encolar_proyeccion_perfil(
+                db, COLECCION, "_id", document["_id"]
+            )
+            db[COLECCION].update_one(
+                {"_id": document["_id"]},
+                {"$setOnInsert": document},
+                upsert=True,
+            )
             product = db["products"].find_one(
                 {"_id": document["productId"]}, {"category": 1}
             ) or {}
             registrar_senal_interes(
-                db,
-                {"eventType": "purchase_verified",
-                 "productId": document["productId"],
-                 "categoryId": product.get("category")},
-                document["userId"], None, product, document["occurredAt"],
+                db, document, document["userId"], None,
+                product, document["occurredAt"],
             )
+            marcar_proyeccion_aplicada(db, queue_id)
         recorded += 1
     return recorded
 
@@ -212,20 +217,22 @@ def construir_eventos_compra_cancelada(order: dict) -> list[dict]:
 def registrar_compra_cancelada(db: Any, order: dict) -> int:
     documents = construir_eventos_compra_cancelada(order)
     for document in documents:
-        result = db[COLECCION].update_one(
-            {"_id": document["_id"]}, {"$setOnInsert": document}, upsert=True
-        )
-        if result.upserted_id is not None:
+        existing = db[COLECCION].find_one({"_id": document["_id"]}, {"_id": 1})
+        if existing is None:
+            queue_id = encolar_proyeccion_perfil(
+                db, COLECCION, "_id", document["_id"]
+            )
+            db[COLECCION].update_one(
+                {"_id": document["_id"]}, {"$setOnInsert": document}, upsert=True
+            )
             product = db["products"].find_one(
                 {"_id": document["productId"]}, {"category": 1}
             ) or {}
             registrar_senal_interes(
-                db,
-                {"eventType": "purchase_cancelled",
-                 "productId": document["productId"],
-                 "categoryId": product.get("category")},
-                document["userId"], None, product, document["occurredAt"],
+                db, document, document["userId"], None,
+                product, document["occurredAt"],
             )
+            marcar_proyeccion_aplicada(db, queue_id)
     return len(documents)
 
 
