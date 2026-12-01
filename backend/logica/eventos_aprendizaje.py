@@ -89,6 +89,7 @@ def registrar_lote_eventos_aprendizaje(
 
     aceptados = duplicados = 0
     coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
+    feature_cache: dict = {}
     for evento, tipo, product_id, producto in eventos_preparados:
         ocurrido = evento.get("occurredAt")
         if (
@@ -124,7 +125,7 @@ def registrar_lote_eventos_aprendizaje(
             contexto = {**evento, "userId": user_id, "visitorIdHash": visitor_hash}
             try:
                 documento["conversionFeatures"] = capturar_features_impresion(
-                    db, contexto, producto, ocurrido
+                    db, contexto, producto, ocurrido, feature_cache
                 )
                 documento["conversionFeatureSchemaVersion"] = 1
             except Exception:
