@@ -42,7 +42,7 @@ jobs:
             --region "$REGION" --project "$PROJECT_ID" --format=json \
             > "$RUNNER_TEMP/elegan-service.json"
 
-          python - "$RUNNER_TEMP/elegan-service.json" "$RUNNER_TEMP/ml-env.json" "$RUNNER_TEMP/ml-secrets.txt" "$GITHUB_OUTPUT" <<'PY'
+          python - "$RUNNER_TEMP/elegan-service.json" "$RUNNER_TEMP/ml-env.json" "$RUNNER_TEMP/ml-secrets.txt" "$RUNNER_TEMP/ml-job-config.txt" <<'PY'
           import json
           import sys
 
@@ -90,7 +90,7 @@ jobs:
           annotations = template.get("metadata", {}).get("annotations", {})
           vpc_connector = annotations.get("run.googleapis.com/vpc-access-connector", "")
           vpc_egress = annotations.get("run.googleapis.com/vpc-access-egress", "")
-          with open(output_path, "a", encoding="utf-8") as output:
+          with open(output_path, "w", encoding="utf-8") as output:
               output.write(f"image={image}\n")
               output.write(f"service_account={service_account}\n")
               output.write(f"vpc_connector={vpc_connector}\n")
@@ -101,7 +101,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source <(grep -E '^(image|service_account|vpc_connector|vpc_egress)=' "$GITHUB_OUTPUT" | tail -n 4)
+          image=""
+          service_account=""
+          vpc_connector=""
+          vpc_egress=""
+          while IFS='=' read -r key value; do
+            case "$key" in
+              image) image="$value" ;;
+              service_account) service_account="$value" ;;
+              vpc_connector) vpc_connector="$value" ;;
+              vpc_egress) vpc_egress="$value" ;;
+            esac
+          done < "$RUNNER_TEMP/ml-job-config.txt"
+          test -n "$image" && test -n "$service_account"
           secret_flags="$(cat "$RUNNER_TEMP/ml-secrets.txt")"
           args=(
             --image "$image"
