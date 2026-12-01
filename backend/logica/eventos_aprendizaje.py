@@ -115,12 +115,16 @@ def registrar_lote_eventos_aprendizaje(
             valor = evento.get(campo)
             if valor is not None:
                 documento[campo] = valor
-        if tipo == "recommendation_impression" and producto is not None:
+        if (
+            tipo == "recommendation_impression" and producto is not None
+            and abs((ahora - ocurrido).total_seconds()) <= 900
+        ):
             from backend.logica.ml_conversion_features import capturar_features_impresion
             contexto = {**evento, "userId": user_id}
             documento["conversionFeatures"] = capturar_features_impresion(
-                db, contexto, producto, ahora
+                db, contexto, producto, ocurrido
             )
+            documento["conversionFeatureSchemaVersion"] = 1
         try:
             coleccion.insert_one(documento)
             aceptados += 1
