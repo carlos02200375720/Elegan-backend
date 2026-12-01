@@ -8,12 +8,46 @@ from backend.logica.eventos_aprendizaje import (
     inicializar_indices_eventos_aprendizaje,
     registrar_lote_eventos_aprendizaje,
 )
-from backend.modelo.eventos_aprendizaje import LoteEventosAprendizaje
+from backend.modelo.eventos_aprendizaje import DiagnosticoFalloColaAndroid, LoteEventosAprendizaje
 from backend.rutas.autenticacion import obtener_db
 
 router_eventos_aprendizaje = APIRouter(
     prefix="/api/movil/learning-events", tags=["Eventos de aprendizaje"]
 )
+
+
+@router_eventos_aprendizaje.post("/diagnostics", status_code=202)
+def recibir_diagnostico_fallo_cola(
+    datos: DiagnosticoFalloColaAndroid,
+    db=Depends(obtener_db),
+):
+    """Recibe solo contadores operativos; no guarda eventos, visitantes ni identidades."""
+    ahora = datetime.now(timezone.utc)
+    dia = ahora.strftime("%Y-%m-%d")
+    queue = datos.queue_diagnostics
+    incrementos = {
+        "failureReports": 1,
+        f"failureTypes.{datos.failure_type}": 1,
+    }
+    if datos.http_status is not None:
+        incrementos[f"httpStatuses.{datos.http_status}"] = 1
+    try:
+        db["ml_android_queue_metrics"].update_one(
+            {"_id": dia},
+            {
+                "$inc": incrementos,
+                "$max": {
+                    "pendingMax": queue.pending_count,
+                    "oldestPendingAgeSecondsMax": queue.oldest_pending_age_seconds,
+                    "workerAttemptMax": queue.worker_attempt,
+                },
+                "$set": {"date": dia, "lastErrorAt": ahora},
+            },
+            upsert=True,
+        )
+    except Exception:
+        logging.getLogger("elegan.ml").exception("Falló la telemetría de error de cola Android.")
+    return {"accepted": True}
 
 
 @router_eventos_aprendizaje.post("", status_code=202)
