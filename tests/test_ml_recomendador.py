@@ -64,6 +64,10 @@ class ModeloRecomendadorTest(unittest.TestCase):
         self.assertGreaterEqual(metrics["accuracy"], 0.5)
         self.assertEqual(metrics["productCoverage"], 0.5)
         self.assertEqual(metrics["categoryDiversity"], 0.4)
+        self.assertIn("baselineLogLoss", metrics)
+        self.assertIn("logLossImprovementVsPrevalence", metrics)
+        self.assertIn("brierScore", metrics)
+        self.assertIn("baselineBrierScore", metrics)
 
 
 if __name__ == "__main__":
