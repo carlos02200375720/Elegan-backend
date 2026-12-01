@@ -1,5 +1,6 @@
 """Telemetría agregada de inferencia; no guarda identidades ni resultados por usuario."""
 import logging
+from time import perf_counter
 from datetime import datetime, timezone
 from typing import Any
 
@@ -74,3 +75,31 @@ def registrar_inferencia_recomendacion(
         logging.getLogger("elegan.ml").exception(
             "No se pudieron guardar las métricas agregadas de inferencia."
         )
+
+
+
+def ejecutar_recomendacion_observada(
+    db: Any,
+    funcion,
+    *args,
+    placement: str,
+    endpoint: str,
+    **kwargs,
+):
+    """Ejecuta una ruta de recomendación y registra éxito, latencia o excepción."""
+    started = perf_counter()
+    try:
+        resultado = funcion(db, *args, **kwargs)
+    except Exception as error:
+        registrar_inferencia_recomendacion(
+            db, placement=placement, endpoint=endpoint,
+            duracion_ms=(perf_counter() - started) * 1000,
+            error_tipo=type(error).__name__,
+        )
+        raise
+    registrar_inferencia_recomendacion(
+        db, placement=placement, endpoint=endpoint,
+        duracion_ms=(perf_counter() - started) * 1000,
+        resultado=resultado if isinstance(resultado, dict) else {},
+    )
+    return resultado
