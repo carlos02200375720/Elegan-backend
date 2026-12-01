@@ -97,7 +97,9 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
         {"eventId": 1, "eventType": 1, "userId": 1, "visitorIdHash": 1,
          "productId": 1, "sessionId": 1, "receivedAt": 1, "occurredAt": 1, "placement": 1,
          "impressionId": 1, "recommendationRequestId": 1,
-         "conversionFeatures": 1, "conversionFeatureSchemaVersion": 1},
+         "conversionFeatures": 1, "conversionFeatureSchemaVersion": 1,
+         "productCategorySnapshot": 1, "productPriceSnapshot": 1,
+         "productFeaturedSnapshot": 1, "productCreatedAtSnapshot": 1},
     ).sort("receivedAt", -1).limit(limite_eventos))
     eventos_aprendizaje_truncados = len(events) >= limite_eventos
     events.extend(obtener_eventos_interacciones(db, max(1000, min(50000, limite_eventos // 5))))
@@ -169,6 +171,22 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
             kind = event.get("eventType")
             if not identity or not product:
                 continue
+            # No reconstruir características históricas con el precio,
+            # categoría o promoción actuales: eso introduce fuga temporal.
+            # Los eventos antiguos sin snapshot se conservan en MongoDB,
+            # pero no contaminan el dataset de entrenamiento.
+            if (
+                "productCategorySnapshot" not in event
+                or "productPriceSnapshot" not in event
+            ):
+                continue
+            product = {
+                **product,
+                "category": str(event.get("productCategorySnapshot") or ""),
+                "price": event.get("productPriceSnapshot"),
+                "isFeatured": bool(event.get("productFeaturedSnapshot")),
+                "createdAt": event.get("productCreatedAtSnapshot"),
+            }
             signal_key = {
                 "recommendation_click": "recommendationClicks",
                 "product_view": "productViews", "like": "likes",
