@@ -57,10 +57,11 @@ def obtener_contexto_usuario_conversion(
             **identity_filter,
             "receivedAt": {"$gte": cutoff, "$lt": received_limit},
             "occurredAt": {"$lt": as_of},
+            "productCategorySnapshot": {"$exists": True},
+            "productPriceSnapshot": {"$exists": True},
             "eventType": {"$in": list(PESOS_HISTORIAL.keys() - {"purchase"})},
-            "productId": {"$exists": True},
         },
-        {"productId": 1, "eventType": 1},
+        {"productCategorySnapshot": 1, "productPriceSnapshot": 1, "eventType": 1},
     ).sort("receivedAt", -1).limit(100))
 
     if user_id:
@@ -75,28 +76,21 @@ def obtener_contexto_usuario_conversion(
                      "deliveredAt": {"$lt": as_of}},
                 ],
             },
-            {"items.productId": 1},
+            {"items.categorySnapshot": 1, "items.priceDOP": 1},
         ).sort("createdAt", -1).limit(100)
         history.extend(
-            {"productId": item.get("productId"), "eventType": "purchase"}
+            {"productCategorySnapshot": item.get("categorySnapshot"),
+             "productPriceSnapshot": item.get("priceDOP"), "eventType": "purchase"}
             for order in orders for item in order.get("items", [])
         )
 
-    ids = list({str(row.get("productId")) for row in history if row.get("productId")})
-    prior = list(db["products"].find(
-        {"_id": {"$in": ids}}, {"category": 1, "price": 1}
-    )) if ids else []
-    products_by_id = {str(row["_id"]): row for row in prior}
     prices = [
-        _number(products_by_id[str(row["productId"])].get("price"))
-        for row in history
-        if str(row.get("productId")) in products_by_id
-        and _number(products_by_id[str(row["productId"])].get("price")) > 0
+        _number(row.get("productPriceSnapshot"))
+        for row in history if _number(row.get("productPriceSnapshot")) > 0
     ]
     categories: dict[str, int] = {}
     for row in history:
-        product = products_by_id.get(str(row.get("productId") or ""))
-        category = str((product or {}).get("category") or "")
+        category = str(row.get("productCategorySnapshot") or "")
         if category:
             categories[category] = categories.get(category, 0) + PESOS_HISTORIAL.get(
                 str(row.get("eventType") or ""), 1
