@@ -10,7 +10,9 @@ from backend.logica.recomendaciones_datos import (
     _historial_y_categorias,
     _ids,
 )
-from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
+from backend.logica.recomendaciones_puntuacion import (
+    diversificar_ranking, puntuar_y_seleccionar,
+)
 from backend.logica.ml_modelo import reordenar_con_modelo
 
 
@@ -182,6 +184,7 @@ def obtener_recomendaciones(
                     except (TypeError, ValueError):
                         pass
 
+    candidate_limit = min(len(products), max(limite, 120))
     selected = puntuar_y_seleccionar(
         products=products,
         ventas=ventas,
@@ -195,12 +198,13 @@ def obtener_recomendaciones(
         user_id=user_id,
         visitor_id=visitor_id,
         categoria=categoria,
-        limite=limite,
+        limite=candidate_limit,
         ahora=ahora,
     )
     selected, model_version = reordenar_con_modelo(
         db, selected, dict(afinidad_categoria), precios_usuario, ubicacion
     )
+    selected = diversificar_ranking(selected, limite, max_por_categoria=3)
     selected_ids = [str(item["_id"]) for item in selected]
     full_products = {
         str(item["_id"]): item
