@@ -129,9 +129,14 @@ def registrar_lote_eventos_aprendizaje(
             valor = evento.get(campo)
             if valor is not None:
                 documento[campo] = valor
+        snapshot_reciente = (
+            producto is not None and abs((ahora - ocurrido).total_seconds()) <= 900
+        )
+        if snapshot_reciente:
+            documento["productCategorySnapshot"] = str(producto.get("category") or "")
+            documento["productPriceSnapshot"] = producto.get("price")
         if (
-            tipo == "recommendation_impression" and producto is not None
-            and abs((ahora - ocurrido).total_seconds()) <= 900
+            tipo == "recommendation_impression" and snapshot_reciente
         ):
             from backend.logica.ml_conversion_features import capturar_features_impresion
             contexto = {**evento, "userId": user_id, "visitorIdHash": visitor_hash}
