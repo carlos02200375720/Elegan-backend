@@ -127,9 +127,13 @@ jobs:
           containers = template.get("containers") or []
           if not containers:
               raise SystemExit("::error::No se pudo leer el contenedor de Cloud Run para configurar el Job ML.")
-          env = containers[0].get("env", [])
-          if not any(item.get("name") == "MONGODB_URI" for item in env):
-              raise SystemExit("::error::Cloud Run no expone MONGODB_URI al Job ML; no se copiarán variables incompletas.")
+          source_env = containers[0].get("env", [])
+          required_names = {"MONGODB_URI", "MONGODB_DATABASE"}
+          env = [item for item in source_env if item.get("name") in required_names]
+          present_names = {item.get("name") for item in env}
+          missing_names = required_names - present_names
+          if missing_names:
+              raise SystemExit("::error::Faltan variables requeridas para el Job ML: " + ", ".join(sorted(missing_names)))
           container = {
               "image": sys.argv[3],
               "command": ["python"],
