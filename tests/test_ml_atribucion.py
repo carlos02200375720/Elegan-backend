@@ -25,8 +25,8 @@ class AtribucionConversionTest(unittest.TestCase):
                 "placement": "home",
                 "position": 0,
                 "modelVersion": "v1",
-                "conversionFeatures": [1.0, 0.0, 0.2, 0.5, 0.1, 0.2, 0.3, 0.9, 0.0, 1.0, 0.0, 0.0],
-                "conversionFeatureSchemaVersion": 2,
+                "conversionFeatures": [1.0, 0.0, 0.2, 0.5, 0.3, 0.9, 0.0, 1.0, 0.0, 0.0],
+                "conversionFeatureSchemaVersion": 3,
                 "occurredAt": self.impression_at,
             },
             {
