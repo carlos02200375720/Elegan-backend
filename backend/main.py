@@ -60,6 +60,7 @@ from backend.logica.recomendaciones_metricas import actualizar_metricas_recomend
 from backend.logica.eventos_aprendizaje import inicializar_indices_eventos_aprendizaje
 from backend.logica.eventos_recomendacion_comerciales import inicializar_indices_eventos_recomendacion
 from backend.logica.ml_perfiles_usuario import inicializar_indices_perfiles_ml
+from backend.logica.ml_recuperacion_perfiles import inicializar_indices_cola_perfiles_ml
 
 logger = logging.getLogger("elegan")
 
@@ -182,6 +183,7 @@ async def lifespan(application: FastAPI):
         inicializar_indices_presencia(database)
         inicializar_indices_eventos_aprendizaje(database)
         inicializar_indices_perfiles_ml(database)
+        inicializar_indices_cola_perfiles_ml(database)
         inicializar_indices_eventos_recomendacion(database)
 
         application.state.mongodb_client = mongo_client
