@@ -89,7 +89,17 @@ def registrar_lote_eventos_aprendizaje(
 
     aceptados = duplicados = 0
     coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
-    feature_cache: dict = {}
+    feature_times = [
+        evento.get("occurredAt")
+        for evento, tipo, _, _ in eventos_preparados
+        if tipo == "recommendation_impression"
+        and isinstance(evento.get("occurredAt"), datetime)
+        and abs((ahora - evento["occurredAt"]).total_seconds()) <= 900
+    ]
+    feature_cache: dict = {
+        "context_as_of": min(feature_times) if feature_times else ahora,
+        "received_before": ahora,
+    }
     for evento, tipo, product_id, producto in eventos_preparados:
         ocurrido = evento.get("occurredAt")
         if (
