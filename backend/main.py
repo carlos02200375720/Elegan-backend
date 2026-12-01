@@ -59,6 +59,7 @@ from backend.logica.vistas_productos import inicializar_indices_vistas_productos
 from backend.logica.recomendaciones_metricas import actualizar_metricas_recomendaciones
 from backend.logica.eventos_aprendizaje import inicializar_indices_eventos_aprendizaje
 from backend.logica.eventos_recomendacion_comerciales import inicializar_indices_eventos_recomendacion
+from backend.logica.ml_ejecucion_entrenamiento import ejecutar_entrenamiento_ml_al_arrancar
 
 logger = logging.getLogger("elegan")
 
@@ -193,7 +194,12 @@ async def lifespan(application: FastAPI):
             _actualizar_metricas_recomendaciones_periodicamente(database)
         )
         await iniciar_observador_eventos(database)
-        logger.info("MongoDB conectado, índices y canal WebSocket inicializados.")
+        application.state.ml_training_startup_task = asyncio.create_task(
+            asyncio.to_thread(ejecutar_entrenamiento_ml_al_arrancar, database)
+        )
+        logger.info(
+            "MongoDB conectado; índices, canal WebSocket y entrenamiento ML de arranque iniciados."
+        )
     except Exception as exc:
         mongo_client.close()
         logger.exception(
@@ -215,6 +221,10 @@ async def lifespan(application: FastAPI):
         if recommendation_task is not None:
             recommendation_task.cancel()
             await asyncio.gather(recommendation_task, return_exceptions=True)
+        ml_task = getattr(application.state, "ml_training_startup_task", None)
+        if ml_task is not None and not ml_task.done():
+            ml_task.cancel()
+            await asyncio.gather(ml_task, return_exceptions=True)
         await detener_observador_eventos()
         mongo_client.close()
 
