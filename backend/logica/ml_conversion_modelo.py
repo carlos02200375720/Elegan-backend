@@ -1,20 +1,21 @@
 """Entrenamiento, evaluación e inferencia aislados del modelo de conversión."""
 from __future__ import annotations
 
+import hashlib
 import math
 import uuid
 from datetime import datetime, timezone
-from statistics import median
 from typing import Any
 
 from backend.logica.ml_conversion_features import (
     FEATURES_CONVERSION, construir_vector_conversion,
+    obtener_contexto_usuario_conversion,
 )
 from backend.logica.ml_conversion_evaluacion import (
     ajustar_modelo_conversion, evaluar_modelo_conversion,
     filas_conversion_validas, sigmoid,
 )
-from backend.logica.ml_dataset import _global_stats, construir_dataset
+from backend.logica.ml_dataset import construir_dataset
 
 VERSION_ESQUEMA_FEATURES = 2
 MIN_POSITIVOS = 100
@@ -118,8 +119,8 @@ def modelo_conversion_utilizable(model: dict | None, ahora: datetime | None = No
     return 0 <= age <= EDAD_MAXIMA_MODELO_DIAS * 86400
 
 def reordenar_con_modelo_conversion(
-    db: Any, products: list[dict], affinity: dict,
-    reference_prices: list[float], placement: str = "home",
+    db: Any, products: list[dict], user_id: str | None = None,
+    visitor_id: str | None = None, placement: str = "home",
 ) -> tuple[list[dict], str | None]:
     """Aplica el modelo validado sin bloquear el ranking híbrido de respaldo."""
     model = db["ml_conversion_models"].find_one(
@@ -129,9 +130,16 @@ def reordenar_con_modelo_conversion(
         return products, None
     weights = model["weights"]
 
-    sales, engagement = _global_stats(db)
-    reference = median(reference_prices) if reference_prices else 0.0
     now = datetime.now(timezone.utc)
+    visitor_hash = (
+        hashlib.sha256(visitor_id.encode("utf-8")).hexdigest()
+        if visitor_id else None
+    )
+    context = obtener_contexto_usuario_conversion(
+        db, user_id, visitor_hash, now
+    )
+    reference = context["reference_price"]
+    category_affinity = context["categories"]
     scored = []
     for position, product in enumerate(products):
         product_id = str(product.get("_id") or "")
@@ -140,8 +148,7 @@ def reordenar_con_modelo_conversion(
         # repetidamente a los productos que ya ocupaban los primeros lugares.
         vector = construir_vector_conversion(
             product, placement, 5,
-            sales.get(product_id, 0), engagement.get(product_id, 0),
-            affinity.get(category, 0), reference, now,
+            category_affinity.get(category, 0), reference, now,
         )
         score = sigmoid(sum(float(w) * x for w, x in zip(weights, vector)))
         scored.append((score, position, product))
