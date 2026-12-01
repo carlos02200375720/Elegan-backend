@@ -64,9 +64,10 @@ jobs:
           env_values = {}
           secret_refs = []
           env_names = set()
+          required_env = {"MONGODB_URI", "MONGODB_DATABASE"}
           for item in container.get("env", []):
               name = item.get("name")
-              if not name:
+              if not name or name not in required_env:
                   continue
               env_names.add(name)
               if "value" in item:
