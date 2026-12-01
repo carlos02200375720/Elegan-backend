@@ -35,8 +35,8 @@ def _registrar_inicio(db: Any, model: str, run_id: str, started_at: datetime):
 def _ejecutar_modelo(db: Any, model: str, trainer) -> bool:
     run_id = str(uuid.uuid4())
     started_at = _ahora()
-    _registrar_inicio(db, model, run_id, started_at)
     try:
+        _registrar_inicio(db, model, run_id, started_at)
         result = trainer(db)
         finished_at = _ahora()
         published = bool(result.get("published"))
@@ -59,16 +59,19 @@ def _ejecutar_modelo(db: Any, model: str, trainer) -> bool:
         return False
     except Exception as exc:
         finished_at = _ahora()
-        db["ml_training_runs"].update_one(
-            {"_id": run_id},
-            {"$set": {
-                "status": "failed",
-                "finishedAt": finished_at,
-                "durationSeconds": round((finished_at - started_at).total_seconds(), 3),
-                "errorType": type(exc).__name__,
-                "reason": "TRAINING_EXECUTION_ERROR",
-            }},
-        )
+        try:
+            db["ml_training_runs"].update_one(
+                {"_id": run_id},
+                {"$set": {
+                    "status": "failed",
+                    "finishedAt": finished_at,
+                    "durationSeconds": round((finished_at - started_at).total_seconds(), 3),
+                    "errorType": type(exc).__name__,
+                    "reason": "TRAINING_EXECUTION_ERROR",
+                }},
+            )
+        except Exception:
+            logger.exception("No se pudo guardar el fallo del entrenamiento ML %s.", model)
         logger.exception("Falló el entrenamiento ML del modelo %s.", model)
         return True
 
