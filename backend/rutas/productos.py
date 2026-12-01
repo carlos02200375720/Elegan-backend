@@ -1,4 +1,5 @@
 from typing import Literal
+from time import perf_counter
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -8,6 +9,7 @@ from backend.middleware.autorizacion import requerir_administrador
 from backend.rutas.autenticacion import obtener_db
 from backend.logica.autenticacion import verificar_token
 from backend.logica.recomendaciones import obtener_recomendaciones
+from backend.logica.ml_observabilidad import registrar_inferencia_recomendacion
 from backend.logica.vistas_productos import registrar_vista_producto
 from backend.logica.tareas_multimedia import procesar_tareas_multimedia
 from backend.logica.productos import (
@@ -109,14 +111,29 @@ def recomendaciones_movil(
         if not authorization.startswith("Bearer ") or not authorization[7:].strip():
             raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
         user = verificar_token(authorization[7:].strip(), db, "movil")
-    return obtener_recomendaciones(
-        db,
-        user_id=str(user["_id"]) if user else None,
-        visitor_id=visitor_id,
-        limite=limit,
-        ubicacion=placement,
-        categoria=category,
+    started = perf_counter()
+    try:
+        resultado = obtener_recomendaciones(
+            db,
+            user_id=str(user["_id"]) if user else None,
+            visitor_id=visitor_id,
+            limite=limit,
+            ubicacion=placement,
+            categoria=category,
+        )
+    except Exception as error:
+        registrar_inferencia_recomendacion(
+            db, placement=placement, endpoint="recommendations",
+            duracion_ms=(perf_counter() - started) * 1000,
+            error_tipo=type(error).__name__,
+        )
+        raise
+    registrar_inferencia_recomendacion(
+        db, placement=placement, endpoint="recommendations",
+        duracion_ms=(perf_counter() - started) * 1000,
+        resultado=resultado,
     )
+    return resultado
 
 
 @router_movil_productos.get("/{product_id}")
