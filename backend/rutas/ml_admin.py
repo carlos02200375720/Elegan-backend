@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 
@@ -33,7 +33,7 @@ def estado_modelo_ml(db=Depends(obtener_db)):
         {"_id": 0, "version": 1, "trainedAt": 1, "metrics": 1,
          "samples": 1, "positive": 1, "negative": 1},
     ).sort("trainedAt", -1).limit(10))
-    feedback = list(db["ml_recommendation_feedback"].find(
+    feedback = list(db["ml_recommendation_feedback").find(
         {"date": hoy}, {"_id": 0, "date": 1, "modelVersion": 1,
                         "impressions": 1, "clicks": 1}
     ))
@@ -65,6 +65,73 @@ def estado_modelo_ml(db=Depends(obtener_db)):
         "monitoring": monitoreo,
         "feedbackByVersion": feedback,
         "trainingMode": "external_job",
+    }
+
+
+@router_admin_ml.get("/diagnostics")
+def diagnostico_ml(db=Depends(obtener_db)):
+    """Conteos operativos acotados; nunca devuelve eventos ni identidades."""
+    ahora = datetime.now(timezone.utc)
+    desde_7 = ahora - timedelta(days=7)
+    desde_30 = ahora - timedelta(days=30)
+    tipos = (
+        "recommendation_impression", "recommendation_click", "add_to_cart",
+        "product_view", "like", "save", "share",
+    )
+    eventos = db["learning_events"]
+    conteos = {
+        tipo: {
+            "last7Days": eventos.count_documents(
+                {"eventType": tipo, "receivedAt": {"$gte": desde_7}}
+            ),
+            "last30Days": eventos.count_documents(
+                {"eventType": tipo, "receivedAt": {"$gte": desde_30}}
+            ),
+        }
+        for tipo in tipos
+    }
+    ultimo = eventos.find_one(
+        {}, {"_id": 0, "receivedAt": 1, "eventType": 1},
+        sort=[("receivedAt", -1)],
+    )
+    compras = db["recommendation_events"]
+    compras_verificadas = compras.count_documents({
+        "eventType": "purchase_verified", "occurredAt": {"$gte": desde_30}
+    })
+    compras_canceladas = compras.count_documents({
+        "eventType": "purchase_cancelled", "occurredAt": {"$gte": desde_30}
+    })
+    hoy = ahora.strftime("%Y-%m-%d")
+    monitoreo = db["ml_recommendation_monitoring"].find_one(
+        {"_id": hoy}, {"_id": 0}
+    ) or {}
+    return {
+        "measuredAt": ahora.isoformat(),
+        "windowDays": 30,
+        "learningEvents": {
+            "total": eventos.count_documents({}),
+            "byType": conteos,
+            "lastReceivedAt": ultimo.get("receivedAt") if ultimo else None,
+            "lastEventType": ultimo.get("eventType") if ultimo else None,
+        },
+        "commercialEvents": {
+            "verifiedPurchasesLast30Days": compras_verificadas,
+            "cancelledPurchasesLast30Days": compras_canceladas,
+        },
+        "recommendationApiToday": {
+            "requests": int(monitoreo.get("requests") or 0),
+            "mlRequests": int(monitoreo.get("mlRequests") or 0),
+            "fallbackRequests": int(monitoreo.get("fallbackRequests") or 0),
+            "categorySlots": int(monitoreo.get("categorySlots") or 0),
+        },
+        "androidOfflineQueue": {
+            "available": False,
+            "reason": "Room es local al dispositivo; el backend solo observa los eventos que ya fueron sincronizados.",
+        },
+        "trainingExecution": {
+            "available": False,
+            "reason": "El Job externo todavía no persiste su historial en MongoDB.",
+        },
     }
 
 
