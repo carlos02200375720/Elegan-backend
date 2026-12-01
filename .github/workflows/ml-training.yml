@@ -1,0 +1,36 @@
+name: Scheduled ML training
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: elegan-ml-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Execute durable ML training job
+        shell: bash
+        env:
+          PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          REGION: us-east1
+          JOB_NAME: elegan-ml-training
+        run: |
+          set -euo pipefail
+          test -n "$PROJECT_ID" || { echo "::error::Falta el secreto GCP_PROJECT_ID"; exit 1; }
+          gcloud config set project "$PROJECT_ID"
+          gcloud run jobs execute "$JOB_NAME" --region "$REGION" --project "$PROJECT_ID" --wait
