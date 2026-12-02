@@ -80,10 +80,12 @@ def listar_mensajes_admin(
 ) -> dict:
     coleccion = coleccion_mensajes(db)
     if user_id:
+        # El panel abre el tramo más reciente y solicita páginas anteriores al desplazarse.
         pagina = obtener_pagina(
             coleccion, {"userId": user_id},
-            limit=limit, cursor=cursor, direccion=1,
+            limit=limit, cursor=cursor, direccion=-1,
         )
+        pagina["documents"] = list(reversed(pagina["documents"]))
     else:
         # Una fila por cliente: la bandeja no debe descargar el historial completo
         # de todos los clientes para mostrar sus últimas conversaciones.
