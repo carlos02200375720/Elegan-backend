@@ -111,6 +111,31 @@ def puntuar_y_seleccionar(
     return selected
 
 
+def reordenar_con_afinidad_individual(
+    products: list[dict],
+    afinidad_categoria: dict[str, float],
+    afinidad_producto: dict[str, float],
+) -> list[dict]:
+    """Reaplica preferencias personales después de los modelos globales."""
+    if len(products) < 2:
+        return products
+    denominator = max(1, len(products) - 1)
+    scored: list[tuple[float, int, dict]] = []
+    for position, product in enumerate(products):
+        product_id = str(product.get("_id") or "")
+        category = str(product.get("category") or "").strip()
+        base_score = 10.0 * (1.0 - position / denominator)
+        category_score = _afinidad_firmada(
+            afinidad_categoria.get(category, 0.0), escala=3.0, limite=18.0
+        )
+        product_score = _afinidad_firmada(
+            afinidad_producto.get(product_id, 0.0), escala=5.0, limite=32.0
+        )
+        scored.append((base_score + category_score + product_score, position, product))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [item[2] for item in scored]
+
+
 def diversificar_ranking(
     products: list[dict], limite: int, max_por_categoria: int = 3,
 ) -> list[dict]:
