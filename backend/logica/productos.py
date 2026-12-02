@@ -35,6 +35,11 @@ def inicializar_indices_productos(db: Any) -> None:
         name="idx_products_recommendation_category_updated",
         partialFilterExpression={"isActive": True, "stock": {"$gt": 0}},
     )
+    coleccion.create_index(
+        [("name", "text"), ("description", "text"), ("categoryName", "text"), ("category", "text")],
+        name="idx_products_personalized_search",
+        default_language="spanish",
+    )
 
 
 def formatear_producto(documento: dict | None) -> dict | None:
