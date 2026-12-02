@@ -82,7 +82,7 @@ class _RealtimeHub:
                 # cualquier cambio que haya ocurrido durante la interrupción.
                 for websocket in list(self._clients):
                     try:
-                        await websocket.send_json({"type": "connected"})
+                        await websocket.send_json({"type": "resync_required"})
                     except Exception:
                         self.unregister(websocket)
                 last_heartbeat = asyncio.get_running_loop().time()
