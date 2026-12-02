@@ -165,6 +165,16 @@ jobs:
           PY
           gcloud run jobs replace "$job_file" --region "$REGION" --project "$PROJECT_ID" --quiet
 
+      - name: Remove legacy conversion-only training Job
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gcloud run jobs describe elegan-ml-conversion-training --region "$REGION" --project "$PROJECT_ID" >/dev/null 2>&1; then
+            gcloud run jobs delete elegan-ml-conversion-training --region "$REGION" --project "$PROJECT_ID" --quiet
+          else
+            echo "No existe el Job legado de conversión; no hay nada que retirar."
+          fi
+
       - name: Execute initial ML job and verify MongoDB access
         shell: bash
         run: |
