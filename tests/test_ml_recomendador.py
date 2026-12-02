@@ -2,7 +2,8 @@ import unittest
 from datetime import datetime, timezone
 
 from backend.logica.ml_dataset import (
-    ATTRIBUTION_WINDOW_DAYS, FEATURES, POSITIVE_EVENTS, _es_impresion_madura, _features,\n    _producto_compra_historico,
+    ATTRIBUTION_WINDOW_DAYS, FEATURES, POSITIVE_EVENTS, _es_impresion_madura, _features,
+    _producto_compra_historico,
 )
 from backend.logica.ml_modelo import _evaluate, _train, _sigmoid
 from backend.logica.recomendaciones_puntuacion import diversificar_ranking
