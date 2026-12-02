@@ -48,5 +48,89 @@ class RangoAdjuntoSoporteTest(unittest.TestCase):
         self.assertEqual(error.exception.status_code, 416)
 
 
+
+class ColeccionMensajesFalsa:
+    def __init__(self, encontrado=True):
+        self.encontrado = encontrado
+        self.consulta = None
+
+    def find_one(self, consulta, projection=None):
+        self.consulta = consulta
+        return {"_id": "mensaje-1"} if self.encontrado else None
+
+
+class BucketPrivadoFalso:
+    def __init__(self, blob):
+        self._blob = blob
+
+    def blob(self, object_name):
+        self.object_name = object_name
+        return self._blob
+
+
+class ClienteStorageFalso:
+    def __init__(self, bucket):
+        self._bucket = bucket
+
+    def bucket(self, bucket_name):
+        return self._bucket
+
+
+class AccesoAdjuntoSoporteTest(unittest.TestCase):
+    def setUp(self):
+        from backend.logica import media
+        self.media = media
+
+    def test_cliente_puede_abrir_adjunto_admin_de_su_conversacion(self):
+        blob = SimpleNamespace(size=25, content_type="image/png", reload=lambda: None)
+        bucket = BucketPrivadoFalso(blob)
+        mensajes = ColeccionMensajesFalsa(encontrado=True)
+        usuario = {"_id": "cliente-123", "role": "customer"}
+
+        with (
+            patch.object(self.media, "coleccion_mensajes", return_value=mensajes),
+            patch.object(self.media.settings, "gcs_private_bucket_name", "bucket-privado"),
+            patch.object(self.media.storage, "Client", return_value=ClienteStorageFalso(bucket)),
+        ):
+            resultado = self.media.obtener_adjunto_soporte_privado(
+                object(), usuario, "support/admin/archivo.png"
+            )
+
+        self.assertIs(resultado, blob)
+        self.assertEqual(mensajes.consulta["userId"], "cliente-123")
+        self.assertEqual(
+            mensajes.consulta["mediaUrl"],
+            "/api/movil/messages/media/support/admin/archivo.png",
+        )
+
+    def test_cliente_no_puede_abrir_adjunto_de_otra_conversacion(self):
+        from backend.logica import media
+        mensajes = ColeccionMensajesFalsa(encontrado=False)
+        usuario = {"_id": "cliente-123", "role": "customer"}
+
+        with (
+            patch.object(media, "coleccion_mensajes", return_value=mensajes),
+            patch.object(media.settings, "gcs_private_bucket_name", "bucket-privado"),
+        ):
+            with self.assertRaises(HTTPException) as error:
+                media.obtener_adjunto_soporte_privado(
+                    object(), usuario, "support/admin/archivo.png"
+                )
+
+        self.assertEqual(error.exception.status_code, 404)
+        self.assertEqual(mensajes.consulta["userId"], "cliente-123")
+
+    def test_cliente_no_puede_abrir_adjuntos_de_otro_cliente(self):
+        from backend.logica import media
+        usuario = {"_id": "cliente-123", "role": "customer"}
+
+        with self.assertRaises(HTTPException) as error:
+            media.obtener_adjunto_soporte_privado(
+                object(), usuario, "support/cliente-999/archivo.png"
+            )
+
+        self.assertEqual(error.exception.status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
