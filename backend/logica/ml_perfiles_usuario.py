@@ -100,7 +100,13 @@ def obtener_senales_interes(
         identities.append(_hash("u:" + str(user_id)))
     if visitor_id:
         visitor_hash = _hash(visitor_id)
-        identities.append(_hash("v:" + visitor_hash))
+        link = db["learning_identity_links"].find_one(
+            {"visitorIdHash": visitor_hash}, {"userId": 1}
+        )
+        linked_user = str((link or {}).get("userId") or "")
+        # Nunca mezclar el historial de un visitante vinculado a otra cuenta.
+        if not linked_user or (user_id and linked_user == str(user_id)):
+            identities.append(_hash("v:" + visitor_hash))
     if not identities:
         return {}, {}
 
