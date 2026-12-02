@@ -67,14 +67,7 @@ def responder_cliente_admin(
     return responder_mensaje_admin(db, user_id, admin, datos.model_dump())
 
 
-@router_movil_mensajes.get("/media/{object_name:path}")
-def descargar_adjunto_soporte(
-    object_name: str,
-    request: Request,
-    user=Depends(usuario_actual),
-    db=Depends(obtener_db),
-):
-    """Entrega adjuntos privados solo al cliente dueño o a personal administrador."""
+def _respuesta_adjunto_soporte_privado(object_name: str, request: Request, user: dict, db):
     blob = obtener_adjunto_soporte_privado(db, user, object_name)
     total = int(blob.size or 0)
     if total <= 0:
@@ -101,6 +94,7 @@ def descargar_adjunto_soporte(
         status_code = 206
 
     longitud = fin - inicio + 1
+
     def transmitir():
         with blob.open("rb", chunk_size=1024 * 1024) as source:
             source.seek(inicio)
@@ -126,3 +120,25 @@ def descargar_adjunto_soporte(
         media_type=blob.content_type or "application/octet-stream",
         headers=headers,
     )
+
+
+@router_movil_mensajes.get("/media/{object_name:path}")
+def descargar_adjunto_soporte(
+    object_name: str,
+    request: Request,
+    user=Depends(usuario_actual),
+    db=Depends(obtener_db),
+):
+    """Descarga privada autenticada para clientes."""
+    return _respuesta_adjunto_soporte_privado(object_name, request, user, db)
+
+
+@router_admin_mensajes.get("/media/{object_name:path}")
+def descargar_adjunto_soporte_admin(
+    object_name: str,
+    request: Request,
+    admin=Depends(usuario_actual_admin),
+    db=Depends(obtener_db),
+):
+    """Descarga privada autenticada para el personal de soporte."""
+    return _respuesta_adjunto_soporte_privado(object_name, request, admin, db)
