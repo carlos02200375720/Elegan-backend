@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timezone
 
 from backend.logica.ml_dataset import (
-    ATTRIBUTION_WINDOW_DAYS, FEATURES, POSITIVE_EVENTS, _es_impresion_madura, _features,
+    ATTRIBUTION_WINDOW_DAYS, FEATURES, POSITIVE_EVENTS, _es_impresion_madura, _features,\n    _producto_compra_historico,
 )
 from backend.logica.ml_modelo import _evaluate, _train, _sigmoid
 from backend.logica.recomendaciones_puntuacion import diversificar_ranking
@@ -21,6 +21,25 @@ class ModeloRecomendadorTest(unittest.TestCase):
 
     def test_objetivo_de_interes_no_confunde_carrito_con_interes(self):
         self.assertNotIn("add_to_cart", POSITIVE_EVENTS)
+
+    def test_compra_usa_categoria_y_precio_del_snapshot_del_pedido(self):
+        producto_actual = {
+            "_id": "p1",
+            "category": "categoria_actual",
+            "price": 2500,
+        }
+        item_pedido = {
+            "productId": "p1",
+            "categorySnapshot": "categoria_historica",
+            "priceDOP": 1200,
+        }
+
+        historico = _producto_compra_historico(producto_actual, item_pedido)
+
+        self.assertEqual(historico["category"], "categoria_historica")
+        self.assertEqual(historico["price"], 1200)
+        self.assertEqual(producto_actual["category"], "categoria_actual")
+        self.assertEqual(producto_actual["price"], 2500)
 
     def test_impresion_solo_es_negativa_despues_de_ventana_completa(self):
         now = datetime.now(timezone.utc)
