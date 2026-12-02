@@ -117,6 +117,23 @@ def obtener_recomendaciones(
         candidatos_ids.update(_ids(vistas))
         candidatos_ids.update(_ids(compartidos))
 
+    if consulta:
+        import re
+        patron_busqueda = re.escape(consulta)
+        productos_busqueda = db["products"].find(
+            {
+                "isActive": True,
+                "stock": {"$gt": 0},
+                "$or": [
+                    {"name": {"$regex": patron_busqueda, "$options": "i"}},
+                    {"description": {"$regex": patron_busqueda, "$options": "i"}},
+                    {"categoryName": {"$regex": patron_busqueda, "$options": "i"}},
+                ],
+            },
+            {"_id": 1},
+        ).sort("updatedAt", DESCENDING).limit(350)
+        candidatos_ids.update(_ids(list(productos_busqueda), "_id"))
+
     if not candidatos_ids:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
