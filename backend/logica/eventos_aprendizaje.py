@@ -83,14 +83,20 @@ def registrar_lote_eventos_aprendizaje(
     visitor_hash = hashlib.sha256(visitor_id.encode("utf-8")).hexdigest() if visitor_id else None
     if user_id and visitor_hash:
         links = db["learning_identity_links"]
-        links.update_one(
-            {"visitorIdHash": visitor_hash},
-            {"$setOnInsert": {"visitorIdHash": visitor_hash, "userId": user_id, "linkedAt": ahora}},
-            upsert=True,
-        )
+        try:
+            links.update_one(
+                {"visitorIdHash": visitor_hash},
+                {"$setOnInsert": {"visitorIdHash": visitor_hash, "userId": user_id, "linkedAt": ahora}},
+                upsert=True,
+            )
+        except DuplicateKeyError:
+            # Otra cuenta pudo vincular el mismo visitante concurrentemente.
+            pass
         enlace = links.find_one({"visitorIdHash": visitor_hash}, {"userId": 1})
-        if enlace and enlace.get("userId") != user_id:
-            raise HTTPException(status_code=409, detail="VISITOR_IDENTITY_CONFLICT")
+        if enlace and str(enlace.get("userId") or "") != str(user_id):
+            # Conserva el evento bajo la cuenta autenticada, pero nunca mezcla
+            # el historial anónimo que ya pertenece a otra cuenta.
+            visitor_hash = None
 
     aceptados = duplicados = 0
     coleccion = db[COLECCION_EVENTOS_APRENDIZAJE]
