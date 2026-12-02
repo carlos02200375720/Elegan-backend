@@ -4,7 +4,9 @@
 
 El recomendador combina señales individuales de cada usuario/visitante con métricas comerciales globales y modelos de ranking. No debe confundirse la personalización de las secciones de recomendación con la personalización de todo el catálogo.
 
-Actualmente, los endpoints de recomendaciones de Inicio, Catálogo y productos relacionados calculan una selección personalizada cuando reciben una identidad válida. Sin embargo, el feed paginado general de productos que Android usa como catálogo/featured sigue consumiendo el listado estándar de productos publicados. Por eso, esta versión todavía no garantiza que absolutamente cada producto mostrado en cualquier pantalla haya sido seleccionado individualmente por el recomendador. Para cumplir ese requisito completo hace falta llevar el ranking personalizado al flujo paginado de feed/catálogo, conservando cursor, disponibilidad y rendimiento.
+El feed paginado de Inicio y Catálogo ahora consume `GET /api/movil/products/personalized`, que construye candidatos, aplica afinidad individual, reordena con los modelos disponibles y pagina el ranking resultante. La búsqueda se filtra en el backend y utiliza un índice de texto de productos. Android no guarda las listas personalizadas en la tabla global de Room: así evita que la selección de un cliente se reutilice accidentalmente para otro. Los carruseles de Inicio, Catálogo y Detalle también consultan los endpoints personalizados existentes.
+
+Los visitantes deben enviar un `visitorId` estable; las cuentas autenticadas envían el JWT y también el `visitorId` para poder vincular la actividad previa a la cuenta. El feed no cae silenciosamente al catálogo popular cuando falta identidad: devuelve `RECOMMENDATION_IDENTITY_REQUIRED`. Si no hay conexión, la app no sustituye el feed por una lista global que no fue seleccionada para ese cliente.
 
 ## Componentes
 
@@ -47,8 +49,9 @@ El ratio agregado de clics es una señal operativa; no debe interpretarse como m
 
 1. Mantener el envío de `recommendation_impression` cuando el producto realmente entra en pantalla y `recommendation_click` al abrirlo, conservando `sessionId`, `productId`, `placement`, `modelVersion`, `recommendationRequestId` e `impressionId`. El `eventId` debe permanecer igual en los reintentos de Room/WorkManager.
 2. Mantener el mismo `visitorId` en solicitudes anónimas y autenticadas para vincular la navegación anterior a la cuenta.
-3. Completar la personalización del feed paginado general de Inicio y Catálogo. Hoy las secciones específicas de recomendaciones son personalizadas, pero el feed general aún usa el listado estándar.
+3. Verificar en CI y en producción el nuevo feed paginado personalizado, la identidad del visitante y la atribución de impresiones/clics de las páginas.
 4. Ejecutar el entrenamiento con datos reales y verificar por separado si cada modelo se publicó o quedó en `not_published`.
-5. Validar en producción métricas reales de inferencia, cola de eventos, proyección de perfiles, atribución y rendimiento bajo carga representativa.
+5. Validar en producción métricas reales de inferencia, cola de eventos, proyección de perfiles, atribución, diversidad y rendimiento bajo carga representativa.
+6. Medir la latencia y el comportamiento de paginación cuando las preferencias cambian entre páginas. El ranking se recalcula en cada petición; no es una sesión congelada ni una garantía de orden idéntico si el perfil cambia durante el scroll.
 
-La primera versión implementa un recomendador híbrido con perfiles individuales y modelos de ranking/conversión opcionales. No promete precisión de producción con datos escasos ni personalización total de cada superficie de Android hasta completar el punto 3.
+El feed de Inicio y Catálogo ya solicita productos mediante selección individual del backend. Esto no significa que la calidad comercial del ranking esté demostrada: requiere datos reales, evaluación de conversión y pruebas de carga. Los productos que el cliente ya eligió explícitamente (carrito, pedidos y guardados) no son recomendaciones y conservan su comportamiento propio.
