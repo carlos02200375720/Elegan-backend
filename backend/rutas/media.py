@@ -1,9 +1,9 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 
 from backend.middleware.autorizacion import requerir_administrador
-from backend.rutas.autenticacion import obtener_db, usuario_actual
+from backend.rutas.autenticacion import obtener_db, usuario_actual, usuario_actual_admin
 from backend.logica.tareas_multimedia import procesar_tareas_multimedia
-from backend.logica.media import guardar_multimedia
+from backend.logica.media import guardar_multimedia, guardar_adjunto_soporte_privado
 
 
 router_movil_media = APIRouter(
@@ -62,3 +62,27 @@ def subir_adjunto_soporte(
     if resultado.get("processingTaskId"):
         background_tasks.add_task(procesar_tareas_multimedia, db)
     return resultado
+
+
+@router_movil_media.post("/support", status_code=201)
+def subir_adjunto_soporte_privado(
+    archivo: UploadFile = File(..., alias="file"),
+    nombre: str | None = Form(default=None, alias="name"),
+    user=Depends(usuario_actual),
+):
+    """Los adjuntos de clientes se guardan en el bucket privado."""
+    return guardar_adjunto_soporte_privado(
+        archivo, str(user["_id"]), nombre, es_admin=False
+    )
+
+
+@router_admin_media.post("/support", status_code=201)
+def subir_adjunto_soporte_admin(
+    archivo: UploadFile = File(..., alias="file"),
+    nombre: str | None = Form(default=None, alias="name"),
+    admin=Depends(usuario_actual_admin),
+):
+    """Los adjuntos enviados por soporte también usan almacenamiento privado."""
+    return guardar_adjunto_soporte_privado(
+        archivo, str(admin["_id"]), nombre, es_admin=True
+    )
