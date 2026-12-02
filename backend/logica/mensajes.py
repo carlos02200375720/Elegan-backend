@@ -67,16 +67,8 @@ def listar_mensajes(
         coleccion_mensajes(db), {"userId": str(user["_id"])},
         limit=limit, cursor=cursor, direccion=1,
     )
-    # En la bandeja general, cada documento ya es un resumen de conversación
-    # y contiene el último mensaje formateado. Al abrir una conversación,
-    # en cambio, la paginación devuelve mensajes MongoDB sin formatear.
-    items = (
-        [formatear_mensaje(item) for item in pagina["documents"]]
-        if user_id
-        else pagina["documents"]
-    )
     return {
-        "items": items,
+        "items": [formatear_mensaje(item) for item in pagina["documents"]],
         "hasMore": pagina["hasMore"],
         "nextCursor": pagina["nextCursor"],
     }
@@ -151,8 +143,15 @@ def listar_mensajes_admin(
             siguiente = base64.urlsafe_b64encode(token).decode("ascii").rstrip("=")
         pagina = {"documents": documentos, "hasMore": hay_mas, "nextCursor": siguiente}
 
+    # La bandeja general ya contiene resúmenes con el último mensaje formateado.
+    # Al abrir una conversación, los documentos sí son mensajes MongoDB crudos.
+    items = (
+        [formatear_mensaje(item) for item in pagina["documents"]]
+        if user_id
+        else pagina["documents"]
+    )
     return {
-        "items": [formatear_mensaje(item) for item in pagina["documents"]],
+        "items": items,
         "hasMore": pagina["hasMore"],
         "nextCursor": pagina["nextCursor"],
     }
