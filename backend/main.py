@@ -65,6 +65,14 @@ from backend.logica.ml_recuperacion_perfiles import inicializar_indices_cola_per
 logger = logging.getLogger("elegan")
 
 
+async def _cancelar_tarea(tarea):
+    """Cancela una tarea de fondo y espera a que termine antes de cerrar sus recursos."""
+    if tarea is None:
+        return
+    tarea.cancel()
+    await asyncio.gather(tarea, return_exceptions=True)
+
+
 async def _migrar_conversaciones_en_segundo_plano(database):
     try:
         cantidad = await asyncio.to_thread(
@@ -201,6 +209,16 @@ async def lifespan(application: FastAPI):
         # ML training runs as a scheduled Cloud Run Job, outside HTTP instance lifecycle.
         logger.info("MongoDB conectado, índices y canal WebSocket inicializados.")
     except Exception as exc:
+        for task_name in (
+            "conversation_migration_task",
+            "inventory_recovery_task",
+            "recommendation_metrics_task",
+        ):
+            await _cancelar_tarea(getattr(application.state, task_name, None))
+        try:
+            await detener_observador_eventos()
+        except Exception:
+            logger.exception("No se pudo detener el observador de eventos tras fallar el arranque.")
         mongo_client.close()
         logger.exception(
             "No se pudo conectar a MongoDB o inicializar sus índices. "
@@ -213,14 +231,12 @@ async def lifespan(application: FastAPI):
     try:
         yield
     finally:
-        recovery_task = getattr(application.state, "inventory_recovery_task", None)
-        if recovery_task is not None:
-            recovery_task.cancel()
-            await asyncio.gather(recovery_task, return_exceptions=True)
-        recommendation_task = getattr(application.state, "recommendation_metrics_task", None)
-        if recommendation_task is not None:
-            recommendation_task.cancel()
-            await asyncio.gather(recommendation_task, return_exceptions=True)
+        for task_name in (
+            "conversation_migration_task",
+            "inventory_recovery_task",
+            "recommendation_metrics_task",
+        ):
+            await _cancelar_tarea(getattr(application.state, task_name, None))
         await detener_observador_eventos()
         mongo_client.close()
 
