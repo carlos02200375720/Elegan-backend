@@ -79,7 +79,8 @@ class RecuperacionLeaseAdjuntosTest(unittest.TestCase):
         self.assertTrue(any(item.get("leaseUntil") == {"$exists": False} for item in condiciones_lease))
         self.assertTrue(any(item.get("leaseUntil") is None for item in condiciones_lease))
         self.assertTrue(any(
-            item.get("leaseUntil", {}).get("$lte") is not None
+            isinstance(item.get("leaseUntil"), dict)
+            and item["leaseUntil"].get("$lte") is not None
             for item in condiciones_lease
         ))
 
