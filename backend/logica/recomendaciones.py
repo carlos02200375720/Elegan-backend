@@ -1,6 +1,7 @@
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from uuid import uuid4
 
 from pymongo import DESCENDING
 
@@ -279,7 +280,7 @@ def obtener_recomendaciones(
         "limit": limite,
         "hasMore": offset + len(selected_ids) < total_ranked or len(products) > candidate_limit,
         "nextPage": ((offset // limite) + 2) if (offset + len(selected_ids) < total_ranked or len(products) > candidate_limit) else None,
-        "recommendationRequestId": __import__("uuid").uuid4().hex,
+        "recommendationRequestId": uuid4().hex,
         "strategy": "personalizada" if user_id or visitor_id else "popularidad",
         "placement": ubicacion,
         "rankingAlgorithm": (
