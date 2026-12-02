@@ -48,7 +48,7 @@ def obtener_pedidos_verificados(db: Any, limite: int = 50000) -> list[dict]:
             {"paymentMethod": "bank_transfer", "paymentStatus": "verified"},
             {"paymentMethod": "cash_on_delivery", "status": "entregado"},
         ],
-    }, {"userId": 1, "items.productId": 1, "createdAt": 1}
+    }, {"userId": 1, "items.productId": 1, "items.categorySnapshot": 1, "items.priceDOP": 1, "createdAt": 1}
     ).sort("createdAt", 1).limit(limite))
 
 
