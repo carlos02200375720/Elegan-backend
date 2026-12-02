@@ -55,6 +55,14 @@ def registrar_senal_interes(
     source_id = str(evento.get("eventId") or evento.get("_id") or "").strip()
     if not source_id:
         raise ValueError("ML_SIGNAL_SOURCE_ID_REQUIRED")
+    if not user_id and visitor_hash:
+        linked = db["learning_identity_links"].find_one(
+            {"visitorIdHash": visitor_hash}, {"_id": 1}
+        )
+        if linked:
+            # Una sesión invitada posterior al inicio de sesión no modifica
+            # el perfil anónimo que ya fue vinculado a una cuenta.
+            return
     identity = "u:" + str(user_id) if user_id else (
         "v:" + str(visitor_hash) if visitor_hash else ""
     )
