@@ -37,6 +37,10 @@ def inicializar_indices_mensajes(db: Any) -> None:
         name="idx_support_messages_created_id",
     )
     coleccion.create_index(
+        [("userId", ASCENDING), ("createdAt", DESCENDING), ("_id", DESCENDING)],
+        name="idx_support_messages_conversation_latest",
+    )
+    coleccion.create_index(
         [("expiresAt", 1)],
         expireAfterSeconds=0,
         name="ttl_support_messages_expires_at",
@@ -81,41 +85,62 @@ def listar_mensajes_admin(
             limit=limit, cursor=cursor, direccion=1,
         )
     else:
-        # Conserva el orden histórico del panel: agrupa por cliente y ordena
-        # cronológicamente dentro de cada conversación.
+        # Una fila por cliente: la bandeja no debe descargar el historial completo
+        # de todos los clientes para mostrar sus últimas conversaciones.
         limite = min(100, max(1, int(limit)))
-        filtro = {}
+        pipeline = [
+            {"$sort": {"userId": 1, "createdAt": -1, "_id": -1}},
+            {"$group": {"_id": "$userId", "lastMessage": {"$first": "$$ROOT"}}},
+            {"$project": {
+                "_id": 0,
+                "userId": "$_id",
+                "lastMessage": 1,
+                "lastAt": "$lastMessage.createdAt",
+            }},
+            {"$sort": {"lastAt": -1, "userId": 1}},
+        ]
         if cursor:
             try:
                 raw = base64.urlsafe_b64decode(cursor.encode("ascii") + b"===")
                 posicion = json.loads(raw.decode("utf-8"))
-                fecha = datetime.fromisoformat(posicion["createdAt"])
+                fecha = datetime.fromisoformat(posicion["lastAt"])
                 user_cursor = str(posicion["userId"])
-                id_cursor = str(posicion["id"])
-                filtro = {"$or": [
-                    {"userId": {"$gt": user_cursor}},
-                    {"userId": user_cursor, "createdAt": {"$gt": fecha}},
-                    {"userId": user_cursor, "createdAt": fecha, "_id": {"$gt": id_cursor}},
-                ]}
+                pipeline.append({"$match": {"$or": [
+                    {"lastAt": {"$lt": fecha}},
+                    {"lastAt": fecha, "userId": {"$gt": user_cursor}},
+                ]}})
             except (ValueError, KeyError, TypeError, UnicodeError):
                 raise HTTPException(status_code=400, detail="INVALID_PAGE_CURSOR")
-        filas = list(
-            coleccion.find(filtro)
-            .sort([("userId", 1), ("createdAt", 1), ("_id", 1)])
-            .limit(limite + 1)
-        )
+        pipeline.append({"$limit": limite + 1})
+        filas = list(coleccion.aggregate(pipeline, allowDiskUse=True))
         hay_mas = len(filas) > limite
-        documentos = filas[:limite]
+        filas = filas[:limite]
+        documentos = []
+        for fila in filas:
+            ultimo = fila.get("lastMessage") or {}
+            user_id_fila = str(fila.get("userId") or "")
+            mensaje = formatear_mensaje(ultimo)
+            documentos.append({
+                "userId": user_id_fila,
+                "userName": (
+                    str(ultimo.get("senderName") or "Cliente")
+                    if ultimo.get("sender") == "user"
+                    else "Cliente " + user_id_fila[:8]
+                ),
+                "lastMessage": str(ultimo.get("text") or ""),
+                "updatedAt": fila["lastAt"].isoformat() if fila.get("lastAt") else None,
+                "messages": [mensaje],
+            })
         siguiente = None
-        if hay_mas and documentos:
-            ultimo = documentos[-1]
+        if hay_mas and filas:
+            ultima = filas[-1]
             token = json.dumps({
-                "userId": str(ultimo.get("userId") or ""),
-                "createdAt": ultimo["createdAt"].isoformat(),
-                "id": str(ultimo["_id"]),
+                "userId": str(ultima.get("userId") or ""),
+                "lastAt": ultima["lastAt"].isoformat(),
             }, separators=(",", ":")).encode("utf-8")
             siguiente = base64.urlsafe_b64encode(token).decode("ascii").rstrip("=")
         pagina = {"documents": documentos, "hasMore": hay_mas, "nextCursor": siguiente}
+
     return {
         "items": [formatear_mensaje(item) for item in pagina["documents"]],
         "hasMore": pagina["hasMore"],
