@@ -121,6 +121,38 @@ def recomendaciones_movil(
     )
 
 
+@router_movil_productos.get("/personalized")
+def productos_personalizados_movil(
+    page: int = Query(default=1, ge=1, le=101),
+    limit: int = Query(default=20, ge=1, le=50),
+    category: str | None = Query(default=None, max_length=120),
+    query: str | None = Query(default=None, alias="q", max_length=120),
+    visitor_id: str | None = Query(default=None, alias="visitorId", max_length=128),
+    authorization: str | None = Header(default=None),
+    db=Depends(obtener_db),
+):
+    """Feed paginado: cada página se ordena con el perfil individual del cliente."""
+    user = None
+    if authorization:
+        if not authorization.startswith("Bearer ") or not authorization[7:].strip():
+            raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
+        user = verificar_token(authorization[7:].strip(), db, "movil")
+    offset = (page - 1) * limit
+    return ejecutar_recomendacion_observada(
+        db,
+        obtener_recomendaciones,
+        placement="home" if not category and not query else "catalog",
+        endpoint="personalized_product_feed",
+        user_id=str(user["_id"]) if user else None,
+        visitor_id=visitor_id,
+        limite=limit,
+        ubicacion="home" if not category and not query else "catalog",
+        categoria=category,
+        offset=offset,
+        consulta=query,
+    )
+
+
 @router_movil_productos.get("/{product_id}")
 def obtener_producto_movil(product_id: str, db=Depends(obtener_db)):
     # Un borrador no puede consultarse desde la API móvil.
