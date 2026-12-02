@@ -77,7 +77,7 @@ def _respuesta_adjunto_soporte_privado(object_name: str, request: Request, user:
     status_code = 200
     range_header = request.headers.get("range")
     if range_header:
-        match = re.fullmatch(r"bytes=(\\d*)-(\\d*)", range_header.strip())
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
         if not match:
             raise HTTPException(status_code=416, detail="INVALID_RANGE")
         raw_start, raw_end = match.groups()
