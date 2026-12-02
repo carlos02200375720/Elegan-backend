@@ -158,13 +158,22 @@ def _validar_contenido(texto: Any, media_url: Any, media_type: Any) -> tuple[str
         parsed = urlsplit(url)
         bucket = str(settings.gcs_bucket_name or "").strip()
         prefijo = f"/{bucket}/"
-        if (
-            parsed.scheme != "https"
-            or parsed.netloc.lower() != "storage.googleapis.com"
-            or not bucket
-            or not parsed.path.startswith(prefijo)
-            or not parsed.path[len(prefijo):].startswith(("soporte/", "admin/"))
-        ):
+        ruta_privada = parsed.path
+        adjunto_privado = (
+            not parsed.scheme
+            and not parsed.netloc
+            and not parsed.query
+            and ruta_privada.startswith("/api/movil/messages/media/support/")
+            and ".." not in ruta_privada.split("/")
+        )
+        adjunto_publico_heredado = (
+            parsed.scheme == "https"
+            and parsed.netloc.lower() == "storage.googleapis.com"
+            and bool(bucket)
+            and parsed.path.startswith(prefijo)
+            and parsed.path[len(prefijo):].startswith(("soporte/", "admin/"))
+        )
+        if not (adjunto_privado or adjunto_publico_heredado):
             raise HTTPException(status_code=400, detail="INVALID_SUPPORT_ATTACHMENT")
         if tipo not in {"image", "video"}:
             raise HTTPException(status_code=400, detail="INVALID_SUPPORT_ATTACHMENT_TYPE")
