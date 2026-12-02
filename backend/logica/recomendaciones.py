@@ -11,7 +11,9 @@ from backend.logica.recomendaciones_datos import (
     _ids,
 )
 from backend.logica.recomendaciones_puntuacion import (
-    diversificar_ranking, puntuar_y_seleccionar,
+    diversificar_ranking,
+    puntuar_y_seleccionar,
+    reordenar_con_afinidad_individual,
 )
 from backend.logica.ml_modelo import reordenar_con_modelo
 from backend.logica.ml_conversion_modelo import reordenar_con_modelo_conversion
@@ -246,6 +248,11 @@ def obtener_recomendaciones(
     selected, conversion_model_version = reordenar_con_modelo_conversion(
         db, selected, user_id=user_id, visitor_id=visitor_id,
         placement=ubicacion,
+    )
+    selected = reordenar_con_afinidad_individual(
+        selected,
+        afinidad_categoria=dict(afinidad_categoria),
+        afinidad_producto=senales_producto,
     )
     selected = diversificar_ranking(selected, candidate_limit, max_por_categoria=3)
     total_ranked = len(selected)
