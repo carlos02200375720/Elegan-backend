@@ -2,7 +2,10 @@ import unittest
 from collections import Counter
 from datetime import datetime, timezone
 
-from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
+from backend.logica.recomendaciones_puntuacion import (
+    puntuar_y_seleccionar,
+    reordenar_con_afinidad_individual,
+)
 
 
 class RecomendacionesPuntuacionTest(unittest.TestCase):
@@ -33,6 +36,18 @@ class RecomendacionesPuntuacionTest(unittest.TestCase):
             products=products,
             afinidad_producto={"product-disliked": -20.0},
             **self.common,
+        )
+        self.assertEqual(selected[0]["_id"], "product-neutral")
+
+    def test_modelos_globales_no_anulan_rechazo_individual_del_producto(self):
+        products = [
+            {"_id": "product-neutral", "category": "shoes"},
+            {"_id": "product-disliked", "category": "shoes"},
+        ]
+        selected = reordenar_con_afinidad_individual(
+            products,
+            afinidad_categoria={},
+            afinidad_producto={"product-disliked": -20.0},
         )
         self.assertEqual(selected[0]["_id"], "product-neutral")
 
