@@ -120,8 +120,17 @@ def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
     for _ in range(max(1, min(int(limite), 200))):
         owner = f"cleanup-{id(resultado)}-{_ahora().timestamp()}"
         try:
+            # Recupera también trabajos cuyo proceso murió después de adquirir
+            # el lease. El nuevo propietario reemplaza atómicamente al anterior.
             adjunto = coleccion.find_one_and_update(
-                {"status": "active", "expiresAt": {"$lte": ahora}},
+                {"$or": [
+                    {"status": "active", "expiresAt": {"$lte": ahora}},
+                    {"status": "deleting", "$or": [
+                        {"leaseUntil": {"$lte": ahora}},
+                        {"leaseUntil": {"$exists": False}},
+                        {"leaseUntil": None},
+                    ]},
+                ]},
                 {"$set": {"status": "deleting", "leaseOwner": owner,
                           "leaseUntil": ahora + timedelta(minutes=LEASE_MINUTOS),
                           "updatedAt": ahora}},
