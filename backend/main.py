@@ -53,7 +53,10 @@ from backend.logica.mensajes import (
     migrar_conversaciones_sin_expiracion,
 )
 from backend.logica.autenticacion import inicializar_super_admin
-from backend.logica.tareas_multimedia import inicializar_indices_tareas_multimedia
+from backend.logica.tareas_multimedia import (
+    inicializar_indices_tareas_multimedia,
+    procesar_tareas_multimedia,
+)
 from backend.logica.presencia import inicializar_indices_presencia
 from backend.logica.vistas_productos import inicializar_indices_vistas_productos
 from backend.logica.recomendaciones_metricas import actualizar_metricas_recomendaciones
@@ -98,6 +101,22 @@ async def _recuperar_reservas_vencidas(database):
         except Exception:
             logger.exception("Falló la recuperación de reservas vencidas; se reintentará.")
         await asyncio.sleep(60)
+
+
+async def _procesar_tareas_multimedia_periodicamente(database):
+    """Recupera trabajos persistentes incluso si una solicitud anterior se interrumpió."""
+    while True:
+        try:
+            procesadas = await asyncio.to_thread(
+                procesar_tareas_multimedia, database, 3
+            )
+            if procesadas:
+                logger.info("Tareas multimedia completadas: %s.", procesadas)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Falló el trabajador de tareas multimedia; se reintentará.")
+        await asyncio.sleep(5)
 
 
 async def _actualizar_metricas_recomendaciones_periodicamente(database):
@@ -205,6 +224,9 @@ async def lifespan(application: FastAPI):
         application.state.recommendation_metrics_task = asyncio.create_task(
             _actualizar_metricas_recomendaciones_periodicamente(database)
         )
+        application.state.media_tasks_worker_task = asyncio.create_task(
+            _procesar_tareas_multimedia_periodicamente(database)
+        )
         await iniciar_observador_eventos(database)
         # ML training runs as a scheduled Cloud Run Job, outside HTTP instance lifecycle.
         logger.info("MongoDB conectado, índices y canal WebSocket inicializados.")
@@ -213,6 +235,7 @@ async def lifespan(application: FastAPI):
             "conversation_migration_task",
             "inventory_recovery_task",
             "recommendation_metrics_task",
+            "media_tasks_worker_task",
         ):
             await _cancelar_tarea(getattr(application.state, task_name, None))
         try:
@@ -235,6 +258,7 @@ async def lifespan(application: FastAPI):
             "conversation_migration_task",
             "inventory_recovery_task",
             "recommendation_metrics_task",
+            "media_tasks_worker_task",
         ):
             await _cancelar_tarea(getattr(application.state, task_name, None))
         await detener_observador_eventos()
