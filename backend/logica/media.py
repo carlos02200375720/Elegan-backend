@@ -14,6 +14,7 @@ from google.cloud import storage
 from pymongo.errors import PyMongoError
 
 from backend.configuracion import settings
+from backend.logica.mensajes import coleccion_mensajes
 
 
 TIPOS_PERMITIDOS = {
@@ -416,7 +417,12 @@ def obtener_adjunto_soporte_privado(db: Any, user: dict, object_name: str):
     user_id = str(user.get("_id") or "")
     role = str(user.get("role") or "").lower()
     es_admin = role in {"admin", "superadmin"}
-    if not es_admin and not object_name.startswith(f"support/{user_id}/"):
+    # El cliente puede abrir adjuntos enviados por soporte (support/admin/)
+    # únicamente si están vinculados a un mensaje de su propia conversación.
+    # Los adjuntos de otros clientes siguen bloqueados.
+    es_adjunto_propio = object_name.startswith(f"support/{user_id}/")
+    es_adjunto_soporte = object_name.startswith("support/admin/")
+    if not es_admin and not (es_adjunto_propio or es_adjunto_soporte):
         raise HTTPException(status_code=404, detail="ATTACHMENT_NOT_FOUND")
 
     from urllib.parse import quote
