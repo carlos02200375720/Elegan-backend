@@ -37,7 +37,7 @@ class EventoAprendizaje(BaseModel):
     )
     placement: Literal["home", "catalog", "detail", "recommendations", "search"] | None = None
     source: Literal["direct", "recommendation", "category", "search", "share"] | None = None
-    position: int | None = Field(default=None, ge=0, le=1000)
+    position: int | None = Field(default=None, ge=0, le=10000)
     result_count: int | None = Field(default=None, alias="resultCount", ge=0, le=500)
     query_length: int | None = Field(default=None, alias="queryLength", ge=0, le=200)
     model_version: str | None = Field(default=None, alias="modelVersion", max_length=80, pattern=r"^[A-Za-z0-9._-]+$")
