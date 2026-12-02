@@ -137,6 +137,8 @@ def productos_personalizados_movil(
         if not authorization.startswith("Bearer ") or not authorization[7:].strip():
             raise HTTPException(status_code=401, detail="INVALID_AUTHORIZATION")
         user = verificar_token(authorization[7:].strip(), db, "movil")
+    if user is None and not (visitor_id and visitor_id.strip()):
+        raise HTTPException(status_code=400, detail="RECOMMENDATION_IDENTITY_REQUIRED")
     offset = (page - 1) * limit
     return ejecutar_recomendacion_observada(
         db,
