@@ -1,6 +1,18 @@
 from collections import Counter
 from datetime import datetime
-from math import log1p
+from math import copysign, isfinite, log1p
+
+
+def _afinidad_firmada(valor: float, escala: float, limite: float) -> float:
+    """Conserva tanto la preferencia como el rechazo explícito del usuario."""
+    try:
+        valor = float(valor)
+    except (TypeError, ValueError):
+        return 0.0
+    if not isfinite(valor) or valor == 0:
+        return 0.0
+    puntuacion = copysign(escala * log1p(abs(valor)), valor)
+    return max(-limite, min(limite, puntuacion))
 
 
 def puntuar_y_seleccionar(
@@ -39,9 +51,15 @@ def puntuar_y_seleccionar(
         )
         score = 7.0 * log1p(units) + 2.0 * log1p(engagement)
         if (user_id or visitor_id) and cat:
-            score += min(24.0, 4.0 * log1p(max(0.0, afinidad_categoria.get(cat, 0))))
+            score += _afinidad_firmada(
+                afinidad_categoria.get(cat, 0), escala=4.0, limite=24.0
+            )
         if user_id or visitor_id:
-            score += min(32.0, 5.0 * log1p(max(0.0, (afinidad_producto or {}).get(product_id, 0.0))))
+            score += _afinidad_firmada(
+                (afinidad_producto or {}).get(product_id, 0.0),
+                escala=5.0,
+                limite=32.0,
+            )
         if categoria and cat == categoria:
             score += 12.0
         if precio_referencia > 0:
@@ -65,7 +83,7 @@ def puntuar_y_seleccionar(
             age_days = max(0.0, (ahora - created).total_seconds() / 86400)
             score += 2.0 * max(0.0, 1.0 - age_days / 45.0)
         scored.append((score, product))
-    
+
     scored.sort(key=lambda pair: (pair[0], str(pair[1].get("updatedAt") or "")), reverse=True)
     selected: list[dict] = []
     category_counts: Counter[str] = Counter()
