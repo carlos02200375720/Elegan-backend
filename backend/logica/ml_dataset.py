@@ -74,6 +74,23 @@ def _product_id(item: dict) -> str:
     return str(item.get("productId") or item.get("_id") or "").strip()
 
 
+def _producto_compra_historico(producto: dict, item: dict) -> dict:
+    """Prioriza los snapshots del pedido sobre los datos actuales del catálogo."""
+    historico = dict(producto)
+    categoria = item.get("categorySnapshot")
+    if isinstance(categoria, str):
+        historico["category"] = categoria
+    precio = item.get("priceDOP")
+    if (
+        isinstance(precio, (int, float))
+        and not isinstance(precio, bool)
+        and math.isfinite(float(precio))
+        and precio >= 0
+    ):
+        historico["price"] = precio
+    return historico
+
+
 def _global_stats(db: Any) -> tuple[dict, dict]:
     """Lee agregados comerciales existentes para puntuar candidatos en inferencia."""
     metrics = db["recommendation_metrics"].find_one({"_id": "global"}) or {}
@@ -252,11 +269,12 @@ def construir_dataset(db: Any, limite: int = 100000) -> dict:
                 seen.add(key)
                 signal_counts["verifiedPurchaseUnits"] += max(1, int(item.get("quantity") or 1))
                 sales[product_id] += max(1, int(item.get("quantity") or 1))
-                category = str(product.get("category") or "")
+                producto_historico = _producto_compra_historico(product, item)
+                category = str(producto_historico.get("category") or "")
                 if category:
                     user_categories[identity][category] += 1
                 try:
-                    price = float(product.get("price") or 0)
+                    price = float(producto_historico.get("price") or 0)
                     if price > 0:
                         user_prices[identity].append(price)
                 except (TypeError, ValueError):
