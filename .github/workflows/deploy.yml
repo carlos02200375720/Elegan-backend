@@ -202,7 +202,11 @@ jobs:
           with open(sys.argv[1], encoding="utf-8") as source:
               service = json.load(source)
 
-          containers = service.get("spec", {}).get("template", {}).get("spec", {}).get("containers", [])
+          template_spec = service.get("spec", {}).get("template", {}).get("spec", {})
+          timeout = str(template_spec.get("timeoutSeconds", ""))
+          if timeout not in {"3600", "3600s"}:
+              raise SystemExit("::error::Cloud Run no tiene el timeout de 3600 segundos requerido para WebSockets.")
+          containers = template_spec.get("containers", [])
           env_names = {
               entry.get("name")
               for container in containers
@@ -210,7 +214,7 @@ jobs:
           }
           if "GCS_PRIVATE_BUCKET_NAME" not in env_names:
               raise SystemExit("::error::Cloud Run no tiene la variable GCS_PRIVATE_BUCKET_NAME configurada.")
-          print("Configuración GCS_PRIVATE_BUCKET_NAME presente en Cloud Run; su valor no se modifica ni se muestra.")
+          print("Cloud Run tiene timeout WebSocket de 3600 segundos y configuración GCS_PRIVATE_BUCKET_NAME presente.")
           PY
 
           SERVICE_URL="$(python - "$service_file" <<'PY'
