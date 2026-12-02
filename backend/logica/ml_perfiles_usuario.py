@@ -34,9 +34,9 @@ WEIGHTS = {
     "product_view": 2.0,
     "product_impression": 0.15,
     "recommendation_impression": 0.2,
+    "category_view": 4.0,
     "remove_from_cart": -5.0,
     "purchase_verified": 20.0,
-    "purchase_cancelled": -20.0,
 }
 
 
