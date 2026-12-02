@@ -50,21 +50,6 @@ def subir_multimedia_admin(
 
 
 @router_movil_media.post("/support", status_code=201)
-def subir_adjunto_soporte(
-    background_tasks: BackgroundTasks,
-    archivo: UploadFile = File(..., alias="file"),
-    nombre: str | None = Form(default=None, alias="name"),
-    _user=Depends(usuario_actual),
-    db=Depends(obtener_db),
-):
-    """Permite a cualquier cliente autenticado adjuntar fotos/videos al chat de soporte."""
-    resultado = guardar_multimedia(archivo, nombre, "soporte", db=db)
-    if resultado.get("processingTaskId"):
-        background_tasks.add_task(procesar_tareas_multimedia, db)
-    return resultado
-
-
-@router_movil_media.post("/support", status_code=201)
 def subir_adjunto_soporte_privado(
     archivo: UploadFile = File(..., alias="file"),
     nombre: str | None = Form(default=None, alias="name"),
