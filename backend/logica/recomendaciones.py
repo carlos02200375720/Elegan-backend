@@ -121,20 +121,14 @@ def obtener_recomendaciones(
         candidatos_ids.update(_ids(compartidos))
 
     if consulta:
-        import re
-        patron_busqueda = re.escape(consulta)
         productos_busqueda = db["products"].find(
             {
+                "$text": {"$search": consulta},
                 "isActive": True,
                 "stock": {"$gt": 0},
-                "$or": [
-                    {"name": {"$regex": patron_busqueda, "$options": "i"}},
-                    {"description": {"$regex": patron_busqueda, "$options": "i"}},
-                    {"categoryName": {"$regex": patron_busqueda, "$options": "i"}},
-                ],
             },
-            {"_id": 1},
-        ).sort("updatedAt", DESCENDING).limit(350)
+            {"_id": 1, "searchScore": {"$meta": "textScore"}},
+        ).sort([("searchScore", {"$meta": "textScore"})]).limit(350)
         candidatos_ids.update(_ids(list(productos_busqueda), "_id"))
 
     if not candidatos_ids:
@@ -160,13 +154,7 @@ def obtener_recomendaciones(
     if categoria:
         candidate_filter["category"] = categoria
     if consulta:
-        import re
-        pattern = re.escape(consulta)
-        candidate_filter["$or"] = [
-            {"name": {"$regex": pattern, "$options": "i"}},
-            {"description": {"$regex": pattern, "$options": "i"}},
-            {"categoryName": {"$regex": pattern, "$options": "i"}},
-        ]
+        candidate_filter["$text"] = {"$search": consulta}
     products = list(db["products"].find(
         candidate_filter,
         {
