@@ -1,0 +1,54 @@
+import unittest
+from collections import Counter
+from datetime import datetime, timezone
+
+from backend.logica.recomendaciones_puntuacion import puntuar_y_seleccionar
+
+
+class RecomendacionesPuntuacionTest(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime.now(timezone.utc)
+        self.common = {
+            "ventas": {},
+            "likes_global": {},
+            "saves_global": {},
+            "shares_global": {},
+            "views_global": {},
+            "afinidad_categoria": Counter(),
+            "precios_usuario": [],
+            "vistos_comprados_recientes": set(),
+            "user_id": "user-1",
+            "visitor_id": None,
+            "categoria": None,
+            "limite": 1,
+            "ahora": self.now,
+        }
+
+    def test_rechazo_explicito_de_producto_reduce_su_prioridad(self):
+        products = [
+            {"_id": "product-disliked", "category": "shoes"},
+            {"_id": "product-neutral", "category": "shoes"},
+        ]
+        selected = puntuar_y_seleccionar(
+            products=products,
+            afinidad_producto={"product-disliked": -20.0},
+            **self.common,
+        )
+        self.assertEqual(selected[0]["_id"], "product-neutral")
+
+    def test_rechazo_de_categoria_reduce_prioridad_de_sus_productos(self):
+        products = [
+            {"_id": "product-avoided", "category": "formal"},
+            {"_id": "product-neutral", "category": "casual"},
+        ]
+        selected = puntuar_y_seleccionar(
+            products=products,
+            afinidad_categoria=Counter({"formal": -20.0}),
+            **{key: value for key, value in self.common.items()
+               if key != "afinidad_categoria"},
+        )
+        self.assertEqual(selected[0]["_id"], "product-neutral")
+
+
+if __name__ == "__main__":
+    unittest.main()
