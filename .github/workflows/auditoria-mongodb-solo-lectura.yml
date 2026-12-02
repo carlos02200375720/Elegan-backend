@@ -1,0 +1,62 @@
+name: Auditoría de MongoDB (solo lectura)
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Tipo de consulta"
+        required: true
+        type: choice
+        options:
+          - overview
+          - collections
+          - sample
+        default: overview
+      collection:
+        description: "Nombre exacto de colección (solo para sample)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: elegan-mongodb-readonly-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Consultar MongoDB sin modificar datos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      MONGODB_HOST: ${{ secrets.MONGODB_HOST }}
+      MONGODB_USERNAME: ${{ secrets.MONGODB_USERNAME }}
+      MONGODB_PASSWORD: ${{ secrets.MONGODB_PASSWORD }}
+      MONGODB_DATABASE: ${{ secrets.MONGODB_DATABASE }}
+      AUDIT_OPERATION: ${{ inputs.operation }}
+      AUDIT_COLLECTION: ${{ inputs.collection }}
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencia MongoDB
+        run: python -m pip install "pymongo>=4.11,<5"
+
+      - name: Validar secretos sin imprimir valores
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$MONGODB_HOST" || { echo "::error::Falta el secreto MONGODB_HOST"; exit 1; }
+          test -n "$MONGODB_USERNAME" || { echo "::error::Falta el secreto MONGODB_USERNAME"; exit 1; }
+          test -n "$MONGODB_PASSWORD" || { echo "::error::Falta el secreto MONGODB_PASSWORD"; exit 1; }
+          test -n "$MONGODB_DATABASE" || { echo "::error::Falta el secreto MONGODB_DATABASE"; exit 1; }
+
+      - name: Ejecutar consulta de solo lectura
+        run: python scripts/auditoria_mongodb_solo_lectura.py
+
