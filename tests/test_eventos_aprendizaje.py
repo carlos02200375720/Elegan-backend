@@ -43,6 +43,15 @@ class EventosAprendizajeTest(unittest.TestCase):
                 "rawQuery": "texto libre del usuario",
             })
 
+    def test_acepta_posiciones_de_feed_paginado(self):
+        evento = EventoAprendizaje.model_validate({
+            "eventId": "evt-4234567890123456",
+            "eventType": "recommendation_impression",
+            "productId": "producto-1",
+            "position": 5049,
+        })
+        self.assertEqual(evento.position, 5049)
+
     def test_lote_limita_cantidad_de_eventos(self):
         with self.assertRaises(ValidationError):
             LoteEventosAprendizaje.model_validate({
