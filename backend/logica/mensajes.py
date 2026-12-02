@@ -3,6 +3,9 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import urlsplit
+
+from backend.configuracion import settings
 
 from fastapi import HTTPException
 from pymongo import ASCENDING, DESCENDING
@@ -113,15 +116,35 @@ def listar_mensajes_admin(
     }
 
 
-def _validar_texto(texto: Any) -> str:
+def _validar_contenido(texto: Any, media_url: Any, media_type: Any) -> tuple[str, str | None, str | None]:
     valor = str(texto or "").strip()
-    if not valor or len(valor) > 4000:
+    url = str(media_url or "").strip() or None
+    tipo = str(media_type or "").strip().lower() or None
+    if len(valor) > 4000 or (not valor and not url):
         raise HTTPException(status_code=400, detail="INVALID_MESSAGE")
-    return valor
+    if url:
+        parsed = urlsplit(url)
+        bucket = str(settings.gcs_bucket_name or "").strip()
+        prefijo = f"/{bucket}/"
+        if (
+            parsed.scheme != "https"
+            or parsed.netloc.lower() != "storage.googleapis.com"
+            or not bucket
+            or not parsed.path.startswith(prefijo)
+            or not parsed.path[len(prefijo):].startswith(("soporte/", "admin/"))
+        ):
+            raise HTTPException(status_code=400, detail="INVALID_SUPPORT_ATTACHMENT")
+        if tipo not in {"image", "video"}:
+            raise HTTPException(status_code=400, detail="INVALID_SUPPORT_ATTACHMENT_TYPE")
+    elif tipo:
+        raise HTTPException(status_code=400, detail="INVALID_SUPPORT_ATTACHMENT")
+    return valor, url, tipo
 
 
 def crear_mensaje(db: Any, user: dict, datos: dict) -> dict:
-    texto = _validar_texto(datos.get("text"))
+    texto, media_url, media_type = _validar_contenido(
+        datos.get("text"), datos.get("mediaUrl"), datos.get("mediaType")
+    )
     user_id = str(user["_id"])
     ahora = datetime.now(timezone.utc)
     mensaje_id = str(uuid.uuid4())
@@ -132,6 +155,7 @@ def crear_mensaje(db: Any, user: dict, datos: dict) -> dict:
         "senderName": str(user.get("name") or "Cliente"),
         "text": texto,
         "createdAt": ahora,
+        **({"mediaUrl": media_url, "mediaType": media_type} if media_url else {}),
     }
     coleccion = coleccion_mensajes(db)
     expiracion = _fecha_expiracion(ahora)
@@ -149,7 +173,9 @@ def crear_mensaje(db: Any, user: dict, datos: dict) -> dict:
 def responder_mensaje_admin(
     db: Any, user_id: str, admin: dict, datos: dict
 ) -> dict:
-    texto = _validar_texto(datos.get("text"))
+    texto, media_url, media_type = _validar_contenido(
+        datos.get("text"), datos.get("mediaUrl"), datos.get("mediaType")
+    )
     # Evita crear conversaciones para identificadores inexistentes.
     if coleccion_mensajes(db).find_one({"userId": user_id}) is None:
         raise HTTPException(status_code=404, detail="CONVERSATION_NOT_FOUND")
@@ -162,6 +188,7 @@ def responder_mensaje_admin(
         "senderName": str(admin.get("name") or "Elegan Concierge"),
         "text": texto,
         "createdAt": datetime.now(timezone.utc),
+        **({"mediaUrl": media_url, "mediaType": media_type} if media_url else {}),
     }
     coleccion = coleccion_mensajes(db)
     ahora = mensaje["createdAt"]
