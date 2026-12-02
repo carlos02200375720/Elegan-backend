@@ -1,44 +1,54 @@
 # Recomendador ML de Elegan
 
+## Objetivo y alcance actual
+
+El recomendador combina señales individuales de cada usuario/visitante con métricas comerciales globales y modelos de ranking. No debe confundirse la personalización de las secciones de recomendación con la personalización de todo el catálogo.
+
+Actualmente, los endpoints de recomendaciones de Inicio, Catálogo y productos relacionados calculan una selección personalizada cuando reciben una identidad válida. Sin embargo, el feed paginado general de productos que Android usa como catálogo/featured sigue consumiendo el listado estándar de productos publicados. Por eso, esta versión todavía no garantiza que absolutamente cada producto mostrado en cualquier pantalla haya sido seleccionado individualmente por el recomendador. Para cumplir ese requisito completo hace falta llevar el ranking personalizado al flujo paginado de feed/catálogo, conservando cursor, disponibilidad y rendimiento.
+
 ## Componentes
 
-- `learning_events`: señales de Android con `eventId` único. El backend valida los productos y no acepta compras notificadas por el dispositivo.
+- `learning_events`: señales de Android con `eventId` único.
 - `learning_identity_links`: vincula el hash de un visitante con una cuenta cuando Android envía el mismo `visitorId` en una sesión autenticada. Un hash ya vinculado a otra cuenta se rechaza.
 - `orders`: fuente comercial autoritativa. Solo se etiquetan como compra las transferencias verificadas y los pedidos contra entrega entregados.
-- `ml_recommendation_models`: guarda el modelo activo, sus pesos, versión, fecha, tamaño del conjunto y métricas de evaluación.
-- `ml_recommendation_monitoring`: métricas agregadas diarias de inferencia y diversidad. No almacena identificadores de clientes.
+- `ml_user_interest_signals` y `ml_user_interest_profiles`: proyecciones individuales, idempotentes y con decaimiento temporal de señales.
+- `ml_recommendation_models` y `ml_conversion_models`: versiones, pesos y métricas de los modelos de ranking/interés y conversión.
+- `ml_recommendation_monitoring`: métricas agregadas de inferencia y diversidad; no almacena identificadores de clientes.
 
 ## Preparación y etiquetas
 
-El dataset se construye bajo demanda, con lectura limitada y orden temporal. Los positivos se construyen combinando clics en recomendaciones y las colecciones comerciales existentes `likes`, `guardadas`, `publication_shares`, `cart` y `product_views`; las compras verificadas se agregan desde `orders`. Las impresiones de recomendaciones sin una acción positiva en la misma sesión/producto se usan como negativos débiles. No se convierten las búsquedas, vistas generales ni impresiones de catálogo en negativos.
+El dataset se construye bajo demanda, con lectura limitada y orden temporal. Los positivos del modelo de interés se construyen combinando clics en recomendaciones y las colecciones comerciales existentes `likes`, `guardadas`, `publication_shares`, `cart` y `product_views`; las compras verificadas se agregan desde `orders`. Las impresiones de recomendaciones maduras sin clic asociado se usan como negativos débiles. No se convierten las búsquedas, vistas generales ni impresiones de catálogo en negativos.
+
+La atribución de conversión utiliza `recommendationRequestId` e `impressionId` para correlacionar exposición, clic, incorporación al carrito y compra. Android genera y conserva esos identificadores en la cola Room/WorkManager; el backend los valida y los usa para construir la cadena de atribución. La compra solo se acepta desde el registro comercial verificado del backend, nunca desde un evento de compra declarado por el dispositivo.
 
 Se deduplican eventos por `eventId` y compras por pedido/producto. Se descartan eventos sin identidad o sin producto existente. Los visitantes se unen a cuentas mediante el hash de identidad, sin guardar el `visitorId` original en MongoDB.
 
 ## Entrenamiento
 
-El entrenamiento no corre en el arranque de FastAPI ni bloquea las peticiones. Ejecuta el proceso como una tarea operativa separada (por ejemplo, un Cloud Run Job):
+El entrenamiento no corre en el arranque de FastAPI ni bloquea las peticiones. Ejecuta el proceso como una tarea operativa separada mediante el Cloud Run Job centralizado `elegan-ml-training`.
 
-```bash
-python scripts/entrenar_recomendador_ml.py
-```
-
-Necesita `MONGODB_URI` y `MONGODB_DATABASE`. El proceso crea un corte temporal 80/20, entrena una regresión logística ligera en Python estándar y calcula accuracy, precision, recall, cobertura de productos respecto al catálogo activo y diversidad de categorías. No publica el modelo si faltan al menos 20 ejemplos de cada clase, si el corte temporal no contiene ambas clases o si no supera la barrera mínima de evaluación. Una publicación reemplaza atómicamente el documento activo; la versión anterior deja de servirse.
-
-No se requiere Redis, un servicio adicional ni una dependencia de ML pesada para esta primera versión. El entrenamiento debe ejecutarse fuera de las instancias HTTP y en horario de baja carga.
+El modelo de interés exige al menos 20 ejemplos de cada clase, corte temporal válido y superar la barrera mínima de evaluación. El modelo de conversión aplica controles más estrictos de atribución, cobertura de características, volumen de positivos/negativos y mejora frente al baseline. Una ejecución exitosa del Job no significa necesariamente que se haya publicado un modelo: puede terminar correctamente con resultado `not_published` cuando los datos no alcanzan los requisitos.
 
 ## Inferencia y respaldo
 
-Las rutas actuales de recomendaciones mantienen su generación de candidatos y filtros de disponibilidad. Si hay un modelo activo válido, sus probabilidades reordenan los candidatos ya seleccionados. Si no hay modelo, o el documento no contiene los pesos esperados, se conserva el orden híbrido actual. La respuesta informa `rankingAlgorithm` y `modelVersion` cuando corresponda.
+Las rutas actuales de recomendaciones mantienen la generación de candidatos y filtros de disponibilidad. La selección híbrida combina ventas verificadas, interacción global, afinidad individual por categoría/producto, historial y precio de referencia. Si hay modelos activos válidos, estos reordenan los candidatos ya seleccionados; si no hay un modelo utilizable, se conserva el ranking híbrido.
+
+La respuesta informa `strategy`, `rankingAlgorithm` y las versiones de modelo que realmente se aplicaron. La personalización depende de que Android envíe el JWT del usuario autenticado y/o el `visitorId` estable de la instalación.
 
 ## Monitoreo
 
-La ruta administrativa `GET /api/admin/ml/status` muestra la versión activa, métricas del holdout y agregados diarios. Requiere autenticación administrativa. La métrica `categorySlots` permite observar diversidad agregada, pero no reemplaza una evaluación offline completa de cobertura, diversidad por usuario, novedad y calidad de negocio.
+- `GET /api/admin/ml/status`: versiones activas, métricas de evaluación, feedback agregado por versión y disponibilidad del modelo de conversión.
+- `GET /api/admin/ml/diagnostics`: volumen de eventos, perfiles individuales, cola de proyección, ingestión, inferencia, uso de modelos y ejecuciones de entrenamiento.
+- `GET /api/admin/ml/attribution-audit`: auditoría agregada de atribución.
 
-## Requisitos para activar entrenamiento real
+El ratio agregado de clics es una señal operativa; no debe interpretarse como mejora causal de conversión sin un experimento controlado. También se deben evaluar cobertura, diversidad por usuario, novedad, latencia y resultados comerciales.
 
-1. Android debe enviar `recommendation_impression` para cada producto realmente mostrado y `recommendation_click` cuando el usuario lo abra, con `sessionId`, `productId`, `placement` y el `modelVersion` devuelto por la API. El `eventId` debe permanecer igual en los reintentos de la cola Room/WorkManager. El backend registra conteos agregados de impresiones y clics por versión; `observedClickRatio` es una señal operativa, no un CTR causal, porque el contrato actual todavía no correlaciona cada clic con un identificador único de impresión.
-2. Android debe incluir `visitorId` también en solicitudes autenticadas para vincular la navegación anónima anterior. Al eliminar una cuenta, también se borran sus eventos y los eventos anónimos vinculados a los hashes de visitante de esa cuenta.
-3. Debe ejecutarse el entrenamiento con datos reales y revisar el endpoint administrativo antes de considerar el modelo apto.
-4. El reentrenamiento periódico se programa como Cloud Run Job/Cloud Scheduler solo después de observar volumen y calidad suficientes. No se activa automáticamente en cada instancia web.
+## Requisitos para considerar completo el sistema
 
-La primera versión implementa un clasificador de ranking. No promete precisión de producción con datos escasos: hasta que existan suficientes impresiones/clics y resultados comerciales verificados, el recomendador híbrido seguirá siendo la ruta segura.
+1. Mantener el envío de `recommendation_impression` cuando el producto realmente entra en pantalla y `recommendation_click` al abrirlo, conservando `sessionId`, `productId`, `placement`, `modelVersion`, `recommendationRequestId` e `impressionId`. El `eventId` debe permanecer igual en los reintentos de Room/WorkManager.
+2. Mantener el mismo `visitorId` en solicitudes anónimas y autenticadas para vincular la navegación anterior a la cuenta.
+3. Completar la personalización del feed paginado general de Inicio y Catálogo. Hoy las secciones específicas de recomendaciones son personalizadas, pero el feed general aún usa el listado estándar.
+4. Ejecutar el entrenamiento con datos reales y verificar por separado si cada modelo se publicó o quedó en `not_published`.
+5. Validar en producción métricas reales de inferencia, cola de eventos, proyección de perfiles, atribución y rendimiento bajo carga representativa.
+
+La primera versión implementa un recomendador híbrido con perfiles individuales y modelos de ranking/conversión opcionales. No promete precisión de producción con datos escasos ni personalización total de cada superficie de Android hasta completar el punto 3.
