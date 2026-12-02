@@ -88,6 +88,7 @@ jobs:
               --service-account "elegan-cuenta-servicio@carlos-garcia-509521.iam.gserviceaccount.com" \
               --platform managed \
               --allow-unauthenticated \
+              --timeout=3600 \
               --project "$PROJECT_ID" \
               --quiet >"$output_file" 2>&1; then
               cat "$output_file"
