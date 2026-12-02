@@ -1,7 +1,9 @@
 import unittest
 from datetime import datetime, timezone
 
-from backend.logica.mensajes import listar_mensajes_admin
+from unittest.mock import patch
+
+from backend.logica.mensajes import listar_mensajes, listar_mensajes_admin
 
 
 class ColeccionMensajesFalsa:
@@ -55,6 +57,46 @@ class BandejaMensajesAdminTest(unittest.TestCase):
         self.assertEqual(resultado["items"], [])
         self.assertFalse(resultado["hasMore"])
         self.assertIsNone(resultado["nextCursor"])
+
+    @patch("backend.logica.mensajes.obtener_pagina")
+    def test_al_abrir_conversacion_admin_formatea_mensajes(self, obtener_pagina):
+        fecha = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+        obtener_pagina.return_value = {
+            "documents": [{
+                "_id": "mensaje-789",
+                "userId": "cliente-123",
+                "sender": "support",
+                "text": "Ya te ayudamos",
+                "createdAt": fecha,
+            }],
+            "hasMore": False,
+            "nextCursor": None,
+        }
+
+        resultado = listar_mensajes_admin(BaseDatosFalsa([]), "cliente-123")
+
+        self.assertEqual(resultado["items"][0]["id"], "mensaje-789")
+        self.assertNotIn("_id", resultado["items"][0])
+
+    @patch("backend.logica.mensajes.obtener_pagina")
+    def test_historial_del_cliente_sigue_formateando_mensajes(self, obtener_pagina):
+        fecha = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+        obtener_pagina.return_value = {
+            "documents": [{
+                "_id": "mensaje-cliente",
+                "userId": "cliente-123",
+                "sender": "user",
+                "text": "Hola",
+                "createdAt": fecha,
+            }],
+            "hasMore": False,
+            "nextCursor": None,
+        }
+
+        resultado = listar_mensajes(BaseDatosFalsa([]), {"_id": "cliente-123"})
+
+        self.assertEqual(resultado["items"][0]["id"], "mensaje-cliente")
+        self.assertNotIn("_id", resultado["items"][0])
 
 
 if __name__ == "__main__":
