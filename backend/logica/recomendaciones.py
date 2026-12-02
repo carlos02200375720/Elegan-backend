@@ -26,9 +26,13 @@ def obtener_recomendaciones(
     ubicacion: str = "home",
     categoria: str | None = None,
     excluir_ids: list[str] | None = None,
+    offset: int = 0,
+    consulta: str | None = None,
 ) -> dict:
-    """Clasificador híbrido: ventas verificadas, afinidad e interacción reciente."""
-    limite = min(30, max(1, int(limite)))
+    """Clasificador híbrido individual con paginación del ranking ya personalizado."""
+    limite = min(50, max(1, int(limite)))
+    offset = min(5000, max(0, int(offset)))
+    consulta = str(consulta or "").strip()[:120] or None
     ahora = datetime.now(timezone.utc)
     desde_interacciones = ahora - timedelta(days=45)
     exclusiones = {str(value).strip() for value in (excluir_ids or []) if str(value).strip()}
@@ -135,6 +139,14 @@ def obtener_recomendaciones(
     }
     if categoria:
         candidate_filter["category"] = categoria
+    if consulta:
+        import re
+        pattern = re.escape(consulta)
+        candidate_filter["$or"] = [
+            {"name": {"$regex": pattern, "$options": "i"}},
+            {"description": {"$regex": pattern, "$options": "i"}},
+            {"categoryName": {"$regex": pattern, "$options": "i"}},
+        ]
     products = list(db["products"].find(
         candidate_filter,
         {
@@ -193,7 +205,7 @@ def obtener_recomendaciones(
 
     for nombre, puntuacion in senales_categoria.items():
         afinidad_categoria[nombre] += puntuacion
-    candidate_limit = min(len(products), max(limite, 120))
+    candidate_limit = min(len(products), max(limite + offset, 120))
     selected = puntuar_y_seleccionar(
         products=products,
         ventas=ventas,
@@ -218,8 +230,10 @@ def obtener_recomendaciones(
         db, selected, user_id=user_id, visitor_id=visitor_id,
         placement=ubicacion,
     )
-    selected = diversificar_ranking(selected, limite, max_por_categoria=3)
-    selected_ids = [str(item["_id"]) for item in selected]
+    selected = diversificar_ranking(selected, candidate_limit, max_por_categoria=3)
+    total_ranked = len(selected)
+    page_items = selected[offset:offset + limite]
+    selected_ids = [str(item["_id"]) for item in page_items]
     full_products = {
         str(item["_id"]): item
         for item in db["products"].find(
@@ -237,6 +251,11 @@ def obtener_recomendaciones(
             for product_id in selected_ids
             if product_id in full_products
         ],
+        "page": (offset // limite) + 1,
+        "limit": limite,
+        "hasMore": offset + len(selected_ids) < total_ranked or len(products) > candidate_limit,
+        "nextPage": ((offset // limite) + 2) if (offset + len(selected_ids) < total_ranked or len(products) > candidate_limit) else None,
+        "recommendationRequestId": __import__("uuid").uuid4().hex,
         "strategy": "personalizada" if user_id or visitor_id else "popularidad",
         "placement": ubicacion,
         "rankingAlgorithm": (
