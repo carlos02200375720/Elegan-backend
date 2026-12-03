@@ -169,10 +169,7 @@ if settings.sentry_dsn:
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    if not settings.mongodb_uri:
-        raise RuntimeError(
-            "MONGODB_URI no está configurada. Se cancela el arranque del servicio."
-        )
+    settings.validar_configuracion_critica()
 
     mongo_client = create_mongodb_client()
     if mongo_client is None:
