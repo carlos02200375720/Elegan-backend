@@ -8,6 +8,11 @@ from pymongo import DESCENDING
 ESTADOS_VENTA_VALIDOS = ["confirmado", "en_proceso", "enviado", "entregado"]
 
 
+def _filtro_stock_disponible() -> dict[str, Any]:
+    """Los productos heredados sin stock explícito conservan el stock predeterminado del modelo."""
+    return {"$or": [{"stock": {"$gt": 0}}, {"stock": {"$exists": False}}]}
+
+
 def _ids(documentos: list[dict], campo: str = "productId") -> list[str]:
     return list(dict.fromkeys(
         str(item.get(campo) or "").strip()
@@ -65,8 +70,10 @@ def _candidatos_por_categoria(db: Any, categorias: list[str], limite: int = 250)
         for item in db["products"].find(
             {
                 "isActive": True,
-                "stock": {"$gt": 0},
-                "category": {"$in": categorias},
+                "$and": [
+                    _filtro_stock_disponible(),
+                    {"category": {"$in": categorias}},
+                ],
             },
             {"_id": 1},
         ).sort("updatedAt", DESCENDING).limit(limite)
