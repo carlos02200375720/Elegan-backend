@@ -45,6 +45,8 @@ def crear_token(user: dict, cliente: str) -> str:
         "role": user.get("role", "customer"),
         "iss": EMISOR,
         "aud": audience,
+        # 0 conserva compatibilidad con JWT emitidos antes de introducir versionado.
+        "sv": int(user.get("sessionVersion", 0)),
         "iat": ahora,
         "exp": ahora + timedelta(days=7),
     }
@@ -100,7 +102,27 @@ def verificar_token(token: str, db: Any, cliente: str | None = None) -> dict:
         raise HTTPException(status_code=403, detail="ACCOUNT_DISABLED")
     if user.get("role") != payload.get("role"):
         raise HTTPException(status_code=401, detail="INVALID_SESSION")
+
+    try:
+        version_token = int(payload.get("sv", 0))
+        version_actual = int(user.get("sessionVersion", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=401, detail="INVALID_SESSION")
+    if version_token != version_actual:
+        raise HTTPException(status_code=401, detail="SESSION_REVOKED")
     return user
+
+
+def invalidar_sesiones_usuario(db: Any, user: dict) -> None:
+    """Invalida todos los JWT de la cuenta incrementando su versión de sesión."""
+    role = user.get("role")
+    collection_name = "super-admins" if role in ("admin", "superadmin") else "usuarios"
+    result = db[collection_name].update_one(
+        {"_id": user["_id"]},
+        {"$inc": {"sessionVersion": 1}, "$set": {"updatedAt": datetime.now(timezone.utc)}},
+    )
+    if result.matched_count != 1:
+        raise HTTPException(status_code=401, detail="USER_NOT_FOUND")
 
 
 def validar_acceso_admin(user: dict) -> None:
