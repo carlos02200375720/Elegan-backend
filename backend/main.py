@@ -52,6 +52,8 @@ from backend.logica.mensajes import (
     inicializar_indices_mensajes,
     migrar_conversaciones_sin_expiracion,
 )
+from backend.logica.adjuntos_soporte import inicializar_indices_adjuntos_soporte
+from backend.logica.tareas_adjuntos_soporte import limpiar_adjuntos_soporte_periodicamente
 from backend.logica.autenticacion import inicializar_super_admin
 from backend.logica.tareas_multimedia import (
     inicializar_indices_tareas_multimedia,
@@ -206,6 +208,7 @@ async def lifespan(application: FastAPI):
         inicializar_indices_cuentas_bancarias(database)
         inicializar_configuracion_contraentrega(database)
         inicializar_indices_mensajes(database)
+        inicializar_indices_adjuntos_soporte(database)
         inicializar_indices_tareas_multimedia(database)
         inicializar_indices_presencia(database)
         inicializar_indices_eventos_aprendizaje(database)
@@ -227,6 +230,10 @@ async def lifespan(application: FastAPI):
         application.state.media_tasks_worker_task = asyncio.create_task(
             _procesar_tareas_multimedia_periodicamente(database)
         )
+        if settings.gcs_private_bucket_name:
+            application.state.support_attachment_cleanup_task = asyncio.create_task(
+                limpiar_adjuntos_soporte_periodicamente(database)
+            )
         await iniciar_observador_eventos(database)
         # ML training runs as a scheduled Cloud Run Job, outside HTTP instance lifecycle.
         logger.info("MongoDB conectado, índices y canal WebSocket inicializados.")
@@ -236,6 +243,7 @@ async def lifespan(application: FastAPI):
             "inventory_recovery_task",
             "recommendation_metrics_task",
             "media_tasks_worker_task",
+            "support_attachment_cleanup_task",
         ):
             await _cancelar_tarea(getattr(application.state, task_name, None))
         try:
