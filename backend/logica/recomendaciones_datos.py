@@ -8,6 +8,11 @@ from pymongo import DESCENDING
 ESTADOS_VENTA_VALIDOS = ["confirmado", "en_proceso", "enviado", "entregado"]
 
 
+def _filtro_stock_disponible() -> dict[str, Any]:
+    """Mantiene elegibles productos con stock positivo o sin campo heredado."""
+    return {"$or": [{"stock": {"$gt": 0}}, {"stock": {"$exists": False}}]}
+
+
 def _ids(documentos: list[dict], campo: str = "productId") -> list[str]:
     return list(dict.fromkeys(
         str(item.get(campo) or "").strip()
@@ -59,7 +64,7 @@ def _conteos(db: Any, coleccion: str, ids: list[str], desde: datetime) -> dict[s
 def _candidatos_recientes(db: Any, limite: int = 350) -> list[str]:
     """Obtiene IDs de productos publicados para el conjunto base del ranking."""
     documentos = db["products"].find(
-        {"isActive": True},
+        {"isActive": True, **_filtro_stock_disponible()},
         {"_id": 1},
     ).sort("updatedAt", DESCENDING).limit(limite)
     return _ids(list(documentos), "_id")
@@ -74,7 +79,10 @@ def _candidatos_por_categoria(db: Any, categorias: list[str], limite: int = 250)
         for item in db["products"].find(
             {
                 "isActive": True,
-                "category": {"$in": categorias},
+                "$and": [
+                    _filtro_stock_disponible(),
+                    {"category": {"$in": categorias}},
+                ],
             },
             {"_id": 1},
         ).sort("updatedAt", DESCENDING).limit(limite)
