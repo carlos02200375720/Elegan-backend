@@ -34,7 +34,7 @@ En Windows PowerShell: `.venv\\Scripts\\Activate.ps1`.
 - `GET /api/admin/auth/me`: valida sesión y rol administrativo.
 - `POST /api/admin/auth/logout`: respuesta 204.
 
-El registro público solo crea documentos en `users` con rol `customer`. Las cuentas administrativas se consultan exclusivamente en `super-admins`; no se promueve un cliente automáticamente ni se elimina/mueve ningún documento entre colecciones durante el inicio de sesión.
+El registro público crea documentos en `usuarios` con rol `customer`. Las cuentas administrativas se consultan exclusivamente en `super-admins`; no se promueve un cliente automáticamente ni se elimina/mueve ningún documento entre colecciones durante el inicio de sesión.
 
 ## Variables de entorno
 
@@ -57,14 +57,12 @@ Los tokens duran siete días y conservan el emisor `elegan-movil-api`. Los token
 
 ## MongoDB y Google Cloud Storage
 
-MongoDB usa las colecciones existentes `users` y `super-admins`. La integración de GCS utiliza Application Default Credentials. El bucket de comprobantes debe permanecer privado (sin `allUsers` ni `allAuthenticatedUsers`); Cloud Run necesita permisos de lectura y escritura sobre ese bucket. El panel descarga cada comprobante a través de una ruta administrativa autenticada, no mediante una URL pública.
+MongoDB utiliza `usuarios` para clientes y `super-admins` para cuentas administrativas. Los demás módulos mantienen colecciones separadas para catálogo, pedidos, pagos, soporte, interacciones y analítica. La integración de GCS utiliza Application Default Credentials. El bucket de comprobantes debe permanecer privado (sin `allUsers` ni `allAuthenticatedUsers`); Cloud Run necesita permisos de lectura y escritura sobre ese bucket. El panel descarga cada comprobante a través de una ruta administrativa autenticada, no mediante una URL pública.
 
 ## Separación de clientes
 
 - `/api/movil/...`: aplicación móvil.
 - `/api/admin/...`: panel administrativo.
-
-Esta implementación es la primera migración de autenticación. Debe probarse con una copia de prueba de MongoDB y credenciales OAuth configuradas antes de cambiar producción. No reemplaza todavía el backend anterior.
 
 
 ## Recomendador de aprendizaje automático
