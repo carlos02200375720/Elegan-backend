@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -105,7 +106,7 @@ class CicloVidaAdjuntosSoporteTest(unittest.TestCase):
         mensajes = ColeccionFalsa(referencia={"_id": "mensaje-1", "expiresAt": expiracion})
         db = BaseDatosFalsa(adjuntos=adjuntos, mensajes=mensajes)
 
-        with unittest.mock.patch.object(
+        with patch.object(
             adjuntos_soporte.settings, "gcs_private_bucket_name", "bucket-privado"
         ):
             resultado = adjuntos_soporte.procesar_limpieza_adjuntos_soporte(
