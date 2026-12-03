@@ -26,8 +26,7 @@ class _Products:
     def find(self, query, projection):
         self.query = query
         self.projection = projection
-        # A published product with stock=0 must remain in the same eligible
-        # catalog universe as the public listing endpoint.
+        # The query is asserted separately; this fake returns a candidate row.
         return _Cursor([{"_id": "product-out-of-stock"}])
 
 
