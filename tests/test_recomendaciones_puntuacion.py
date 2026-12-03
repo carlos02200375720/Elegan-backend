@@ -65,5 +65,27 @@ class RecomendacionesPuntuacionTest(unittest.TestCase):
         self.assertEqual(selected[0]["_id"], "product-neutral")
 
 
+    def test_acepta_ahora_naive_y_created_aware(self):
+        product = {"_id": "product-1", "createdAt": self.now}
+        selected = puntuar_y_seleccionar(
+            products=[product],
+            **{**self.common, "ahora": datetime.now()},
+        )
+        self.assertEqual(len(selected), 1)
+
+    def test_acepta_ahora_aware_y_created_naive(self):
+        product = {"_id": "product-1", "createdAt": datetime.now()}
+        selected = puntuar_y_seleccionar(products=[product], **self.common)
+        self.assertEqual(len(selected), 1)
+
+    def test_acepta_ambas_fechas_naive(self):
+        product = {"_id": "product-1", "createdAt": datetime.now()}
+        selected = puntuar_y_seleccionar(
+            products=[product],
+            **{**self.common, "ahora": datetime.now()},
+        )
+        self.assertEqual(len(selected), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
