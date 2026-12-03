@@ -65,10 +65,12 @@ def listar_mensajes(
 ) -> dict:
     pagina = obtener_pagina(
         coleccion_mensajes(db), {"userId": str(user["_id"])},
-        limit=limit, cursor=cursor, direccion=1,
+        limit=limit, cursor=cursor, direccion=-1,
     )
+    # La primera página contiene los mensajes más recientes, en orden cronológico.
+    documentos = list(reversed(pagina["documents"]))
     return {
-        "items": [formatear_mensaje(item) for item in pagina["documents"]],
+        "items": [formatear_mensaje(item) for item in documentos],
         "hasMore": pagina["hasMore"],
         "nextCursor": pagina["nextCursor"],
     }
