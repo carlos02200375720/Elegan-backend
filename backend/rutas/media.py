@@ -54,10 +54,11 @@ def subir_adjunto_soporte_privado(
     archivo: UploadFile = File(..., alias="file"),
     nombre: str | None = Form(default=None, alias="name"),
     user=Depends(usuario_actual),
+    db=Depends(obtener_db),
 ):
     """Los adjuntos de clientes se guardan en el bucket privado."""
     return guardar_adjunto_soporte_privado(
-        archivo, str(user["_id"]), nombre, es_admin=False
+        archivo, str(user["_id"]), nombre, es_admin=False, db=db
     )
 
 
@@ -66,8 +67,9 @@ def subir_adjunto_soporte_admin(
     archivo: UploadFile = File(..., alias="file"),
     nombre: str | None = Form(default=None, alias="name"),
     admin=Depends(usuario_actual_admin),
+    db=Depends(obtener_db),
 ):
     """Los adjuntos enviados por soporte también usan almacenamiento privado."""
     return guardar_adjunto_soporte_privado(
-        archivo, str(admin["_id"]), nombre, es_admin=True
+        archivo, str(admin["_id"]), nombre, es_admin=True, db=db
     )
