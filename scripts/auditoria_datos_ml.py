@@ -42,6 +42,23 @@ SCHEMAS = {
     "recuperacion_contrasenas": {"required": ["email", "userId", "codeHash", "createdAt", "expiresAt", "attempts"], "dates": ["createdAt", "expiresAt"], "duplicates": [["email"]]},
     "checkout_idempotency": {"required": ["userId", "orderId", "createdAt"], "dates": ["createdAt"], "duplicates": []},
     "legal_documents": {"required": ["_id"], "dates": ["updatedAt"], "duplicates": []},
+    "learning_events": {"required": ["eventId", "eventType", "receivedAt"], "dates": ["occurredAt", "receivedAt"], "duplicates": [["eventId"]]},
+    "learning_identity_links": {"required": ["visitorIdHash", "userId", "linkedAt"], "dates": ["linkedAt"], "duplicates": [["visitorIdHash"]]},
+    "recommendation_events": {"required": ["eventType", "orderId", "occurredAt"], "dates": ["occurredAt"], "duplicates": []},
+    "ml_recommendation_feedback": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_recommendation_models": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_recommendation_monitoring": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_conversion_models": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_training_runs": {"required": ["_id", "status"], "dates": ["startedAt", "finishedAt"], "duplicates": []},
+    "ml_training_locks": {"required": ["_id"], "dates": ["lockUntil", "nextAllowedAt"], "duplicates": []},
+    "ml_inference_metrics": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_inference_model_usage": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_event_ingestion_metrics": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_android_queue_metrics": {"required": ["_id"], "dates": [], "duplicates": []},
+    "ml_user_interest_profiles": {"required": ["_id"], "dates": ["createdAt", "updatedAt"], "duplicates": []},
+    "ml_user_interest_signals": {"required": ["_id"], "dates": ["createdAt", "updatedAt", "lastEventAt"], "duplicates": []},
+    "ml_profile_projection_queue": {"required": ["_id", "sourceCollection", "sourceId", "status"], "dates": ["createdAt", "appliedAt"], "duplicates": []},
+    "supportMaintenanceLocks": {"required": ["_id"], "dates": ["leaseUntil"], "duplicates": []},
 }
 
 
