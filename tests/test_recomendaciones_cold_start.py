@@ -20,9 +20,11 @@ class _Cursor:
 class _Products:
     def __init__(self):
         self.query = None
+        self.projection = None
 
-    def find(self, query, _projection):
+    def find(self, query, projection):
         self.query = query
+        self.projection = projection
         # A published product with stock=0 must remain in the same eligible
         # catalog universe as the public listing endpoint.
         return _Cursor([{"_id": "product-out-of-stock"}])
@@ -46,6 +48,7 @@ class RecomendacionesColdStartTest(unittest.TestCase):
 
         self.assertEqual(result, ["product-out-of-stock"])
         self.assertEqual(db.products.query, {"isActive": True})
+        self.assertEqual(db.products.projection, {"_id": 1})
 
     def test_category_candidates_match_published_catalog_without_stock_filter(self):
         db = _Database()
