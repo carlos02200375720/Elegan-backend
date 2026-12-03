@@ -261,7 +261,6 @@ async def lifespan(application: FastAPI):
             "inventory_recovery_task",
             "recommendation_metrics_task",
             "media_tasks_worker_task",
-            "support_attachment_cleanup_task",
         ):
             await _cancelar_tarea(getattr(application.state, task_name, None))
         await detener_observador_eventos()
