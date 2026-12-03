@@ -16,14 +16,26 @@ class ColeccionMensajesFalsa:
         return iter(self.filas)
 
 
+class ColeccionUsuariosFalsa:
+    def __init__(self, usuarios):
+        self.usuarios = usuarios
+
+    def find(self, consulta, proyeccion=None):
+        identificadores = set(consulta.get("_id", {}).get("$in", []))
+        return iter(usuario for usuario in self.usuarios if usuario.get("_id") in identificadores)
+
+
 class BaseDatosFalsa:
-    def __init__(self, filas):
+    def __init__(self, filas, usuarios=None):
         self.coleccion = ColeccionMensajesFalsa(filas)
+        self.usuarios = ColeccionUsuariosFalsa(usuarios or [])
 
     def __getitem__(self, nombre):
-        if nombre != "supportMessages":
-            raise AssertionError(f"Colección inesperada: {nombre}")
-        return self.coleccion
+        if nombre == "supportMessages":
+            return self.coleccion
+        if nombre == "usuarios":
+            return self.usuarios
+        raise AssertionError(f"Colección inesperada: {nombre}")
 
 
 class BandejaMensajesAdminTest(unittest.TestCase):
@@ -40,6 +52,10 @@ class BandejaMensajesAdminTest(unittest.TestCase):
                 "text": "Necesito información",
                 "createdAt": fecha,
             },
+        }], usuarios=[{
+            "_id": "cliente-123",
+            "name": "Cliente Real",
+            "email": "cliente@elegan.do",
         }])
 
         resultado = listar_mensajes_admin(db)
@@ -47,6 +63,8 @@ class BandejaMensajesAdminTest(unittest.TestCase):
         self.assertEqual(len(resultado["items"]), 1)
         conversacion = resultado["items"][0]
         self.assertEqual(conversacion["userId"], "cliente-123")
+        self.assertEqual(conversacion["userName"], "Cliente Real")
+        self.assertEqual(conversacion["userEmail"], "cliente@elegan.do")
         self.assertEqual(conversacion["lastMessage"], "Necesito información")
         self.assertEqual(conversacion["messages"][0]["id"], "mensaje-456")
         self.assertNotIn("_id", conversacion["messages"][0])
