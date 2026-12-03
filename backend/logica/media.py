@@ -352,7 +352,8 @@ def eliminar_referencias_multimedia_sin_uso(db, referencias: list[str]) -> None:
 
 
 def guardar_adjunto_soporte_privado(
-    archivo: UploadFile, user_id: str, nombre: str | None = None, es_admin: bool = False
+    archivo: UploadFile, user_id: str, nombre: str | None = None,
+    es_admin: bool = False, db=None,
 ) -> dict:
     """Guarda adjuntos de soporte en el bucket privado, nunca en el bucket público."""
     if not archivo:
@@ -362,6 +363,8 @@ def guardar_adjunto_soporte_privado(
         raise HTTPException(status_code=415, detail="UNSUPPORTED_MEDIA_TYPE")
     if not settings.gcs_private_bucket_name:
         raise HTTPException(status_code=503, detail="PRIVATE_SUPPORT_STORAGE_NOT_CONFIGURED")
+    if db is None:
+        raise HTTPException(status_code=503, detail="PRIVATE_SUPPORT_REGISTRY_NOT_CONFIGURED")
     if archivo.size is not None and archivo.size > TAMANO_MAXIMO:
         raise HTTPException(status_code=413, detail="FILE_TOO_LARGE")
 
@@ -386,6 +389,9 @@ def guardar_adjunto_soporte_privado(
                 destination.write(chunk)
         if size == 0:
             raise HTTPException(status_code=422, detail="EMPTY_FILE")
+        from backend.logica.adjuntos_soporte import registrar_adjunto_soporte
+
+        registrar_adjunto_soporte(db, object_name, str(user_id), content_type, size)
         url = f"/api/movil/messages/media/{quote(object_name, safe='/')}"
         return {
             "url": url,
@@ -408,6 +414,13 @@ def guardar_adjunto_soporte_privado(
             except Exception:
                 pass
         raise HTTPException(status_code=502, detail="PRIVATE_SUPPORT_UPLOAD_FAILED") from error
+    except Exception as error:
+        if blob is not None:
+            try:
+                blob.delete()
+            except Exception:
+                pass
+        raise HTTPException(status_code=503, detail="PRIVATE_SUPPORT_REGISTRY_FAILED") from error
 
 
 def obtener_adjunto_soporte_privado(db: Any, user: dict, object_name: str):
