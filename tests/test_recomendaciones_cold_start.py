@@ -46,7 +46,7 @@ class RecomendacionesColdStartTest(unittest.TestCase):
 
         result = _candidatos_recientes(db, 350)
 
-        self.assertEqual(result, ["product-out-of-stock"])
+        self.assertEqual(result, ["product-available"])
         self.assertEqual(
             db.products.query,
             {"isActive": True, **_filtro_stock_disponible()},
@@ -58,7 +58,7 @@ class RecomendacionesColdStartTest(unittest.TestCase):
 
         result = _candidatos_por_categoria(db, ["ropa"], 20)
 
-        self.assertEqual(result, ["product-out-of-stock"])
+        self.assertEqual(result, ["product-available"])
         self.assertEqual(
             db.products.query,
             {
