@@ -29,6 +29,14 @@ class ColeccionFalsa:
         self.consulta = consulta
         return self.referencia
 
+    def find_one_and_update(self, consulta, cambios, sort=None, return_document=None):
+        self.consulta = consulta
+        self.claim = cambios
+        return {
+            "_id": "support/admin/archivo.png",
+            "objectName": "support/admin/archivo.png",
+        }
+
 
 class CursorFalso(list):
     def batch_size(self, cantidad):
