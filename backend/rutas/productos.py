@@ -123,6 +123,7 @@ def recomendaciones_movil(
 
 @router_movil_productos.get("/personalized")
 def productos_personalizados_movil(
+    placement: Literal["home", "catalog"] = Query(default="catalog"),
     page: int = Query(default=1, ge=1, le=101),
     limit: int = Query(default=20, ge=1, le=50),
     category: str | None = Query(default=None, max_length=120),
@@ -143,12 +144,12 @@ def productos_personalizados_movil(
     return ejecutar_recomendacion_observada(
         db,
         obtener_recomendaciones,
-        placement="home" if not category and not query else "catalog",
+        placement=placement,
         endpoint="personalized_product_feed",
         user_id=str(user["_id"]) if user else None,
         visitor_id=visitor_id,
         limite=limit,
-        ubicacion="home" if not category and not query else "catalog",
+        ubicacion=placement,
         categoria=category,
         offset=offset,
         consulta=query,
