@@ -164,7 +164,7 @@ def obtener_recomendaciones(
     if not products:
         # Igual que el catálogo público: todos los publicados, sin filtro de stock.
         # También recupera candidatos con IDs históricos de distinto tipo BSON.
-        candidate_filter.pop("_id", None)
+        candidate_filter["_id"] = {"$nin": list(exclusiones)}
         products = list(db["products"].find(candidate_filter, projection))
     if not products:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
