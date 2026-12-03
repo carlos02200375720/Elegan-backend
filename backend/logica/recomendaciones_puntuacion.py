@@ -1,6 +1,11 @@
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from math import copysign, isfinite, log1p
+
+
+def _fecha_utc(value: datetime) -> datetime:
+    """PyMongo puede entregar fechas naive (UTC) o aware; unifica ambas."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 def _afinidad_firmada(valor: float, escala: float, limite: float) -> float:
@@ -80,7 +85,7 @@ def puntuar_y_seleccionar(
             score += 1.5
         created = product.get("createdAt")
         if isinstance(created, datetime):
-            age_days = max(0.0, (ahora - created).total_seconds() / 86400)
+            age_days = max(0.0, (ahora - _fecha_utc(created)).total_seconds() / 86400)
             score += 2.0 * max(0.0, 1.0 - age_days / 45.0)
         scored.append((score, product))
 
