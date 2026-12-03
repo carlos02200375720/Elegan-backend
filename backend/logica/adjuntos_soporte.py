@@ -160,19 +160,16 @@ def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
             continue
 
         referencia = db["supportMessages"].find_one(
-            {
-                "mediaUrl": PREFIJO + nombre,
-                "$or": [
-                    {"expiresAt": {"$gt": ahora}},
-                    {"expiresAt": {"$exists": False}},
-                ],
-            },
+            {"mediaUrl": PREFIJO + nombre},
             {"_id": 1, "expiresAt": 1},
         )
         if referencia:
             expiracion = referencia.get("expiresAt")
             if not isinstance(expiracion, datetime) or expiracion <= ahora:
-                expiracion = ahora + timedelta(days=RETENCION_DIAS)
+                # La TTL de MongoDB puede tardar en retirar el mensaje vencido.
+                # Se conserva el archivo durante un margen corto para no romper
+                # una conversación que todavía siga siendo visible.
+                expiracion = ahora + timedelta(hours=1)
             coleccion.update_one(
                 {"_id": adjunto["_id"], "status": "deleting", "leaseOwner": owner},
                 {"$set": {"status": "active", "expiresAt": expiracion,
