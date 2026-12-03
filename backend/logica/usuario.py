@@ -31,14 +31,31 @@ def obtener_usuario_admin(db: Any, user: dict) -> dict:
 
 
 def actualizar_usuario_admin(db: Any, user: dict, datos: dict) -> dict:
-    ahora = datetime.now(timezone.utc)
+    user_id = str(user["_id"])
     datos_limpios = {
         campo: valor
         for campo, valor in datos.items()
-        if campo not in CAMPOS_PROTEGIDOS
+        if campo in CAMPOS_USUARIO and valor is not None
     }
-    user_id = str(user["_id"])
 
+    if "email" in datos_limpios:
+        email = str(datos_limpios["email"]).strip().lower()
+        existente = db["super-admins"].find_one(
+            {"email": email, "_id": {"$ne": user_id}},
+            {"_id": 1},
+        )
+        cliente_existente = db["usuarios"].find_one(
+            {"email": email},
+            {"_id": 1},
+        )
+        if existente or cliente_existente:
+            raise HTTPException(status_code=409, detail="EMAIL_ALREADY_REGISTERED")
+        datos_limpios["email"] = email
+
+    if not datos_limpios:
+        return obtener_usuario_admin(db, user)
+
+    ahora = datetime.now(timezone.utc)
     db["super-admins"].update_one(
         {"_id": user_id},
         {
@@ -50,7 +67,7 @@ def actualizar_usuario_admin(db: Any, user: dict, datos: dict) -> dict:
         },
         upsert=True,
     )
-    return {"success": True}
+    return obtener_usuario_admin(db, {**user, **datos_limpios})
 
 
 def obtener_usuario(db: Any, user: dict) -> dict:
