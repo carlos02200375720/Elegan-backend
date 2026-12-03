@@ -4,6 +4,8 @@ from typing import Any
 from pymongo import DESCENDING
 from pymongo.collection import Collection
 
+from backend.logica.productos import coleccion_productos, formatear_producto
+
 NOMBRE_COLECCION_GUARDADAS = "guardadas"
 
 
@@ -31,10 +33,24 @@ def inicializar_indices_guardadas(db: Any) -> None:
 
 def listar_productos_guardados(db: Any, user: dict) -> dict:
     user_id = str(user["_id"])
-    filas = coleccion_guardadas(db).find(
-        {"userId": user_id}, {"_id": 0, "productId": 1}
+    filas = list(
+        coleccion_guardadas(db)
+        .find({"userId": user_id}, {"_id": 0, "productId": 1})
+        .sort("createdAt", DESCENDING)
     )
-    return {"ids": [fila["productId"] for fila in filas]}
+    ids = [str(fila["productId"]) for fila in filas if fila.get("productId")]
+
+    # Devuelve los detalles de las publicaciones guardadas en una sola consulta.
+    # Solo expone productos publicados; los IDs se mantienen por compatibilidad.
+    documentos = coleccion_productos(db).find(
+        {"_id": {"$in": ids}, "isActive": True}
+    ) if ids else []
+    productos_por_id = {
+        str(documento["_id"]): formatear_producto(documento)
+        for documento in documentos
+    }
+    items = [productos_por_id[product_id] for product_id in ids if product_id in productos_por_id]
+    return {"ids": ids, "items": items}
 
 
 def obtener_conteos_guardados(db: Any, product_ids: list[str]) -> dict:
