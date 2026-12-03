@@ -56,6 +56,15 @@ def _conteos(db: Any, coleccion: str, ids: list[str], desde: datetime) -> dict[s
 
 
 
+def _candidatos_recientes(db: Any, limite: int = 350) -> list[str]:
+    """Obtiene IDs de productos publicados para el conjunto base del ranking."""
+    documentos = db["products"].find(
+        {"isActive": True},
+        {"_id": 1},
+    ).sort("updatedAt", DESCENDING).limit(limite)
+    return _ids(list(documentos), "_id")
+
+
 def _candidatos_por_categoria(db: Any, categorias: list[str], limite: int = 250) -> list[str]:
     categorias = [str(value).strip() for value in categorias if str(value).strip()]
     if not categorias:
