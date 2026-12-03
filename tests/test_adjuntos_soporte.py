@@ -90,23 +90,17 @@ class CicloVidaAdjuntosSoporteTest(unittest.TestCase):
         self.assertEqual(adjuntos.actualizacion["$set"]["messageId"], "mensaje-9")
         self.assertEqual(adjuntos.actualizacion["$set"]["expiresAt"], expiracion)
 
-    def test_renueva_adjuntos_de_mensajes_de_la_conversacion(self):
-        mensajes = ColeccionFalsa()
-        mensajes.find = lambda consulta, projection=None: CursorFalso([
-            {"mediaUrl": "/api/movil/messages/media/support/cliente-1/a.png"},
-            {"mediaUrl": "/api/movil/messages/media/support/admin/b.png"},
-        ])
+    def test_renueva_adjuntos_usando_registro_indexado_de_conversacion(self):
         adjuntos = ColeccionFalsa()
-        db = BaseDatosFalsa(adjuntos=adjuntos, mensajes=mensajes)
+        db = BaseDatosFalsa(adjuntos=adjuntos)
         expiracion = datetime.now(timezone.utc) + timedelta(days=30)
 
         adjuntos_soporte.renovar_adjuntos_conversacion(db, "cliente-1", expiracion)
 
-        self.assertEqual(
-            set(adjuntos.consulta["_id"]["$in"]),
-            {"support/cliente-1/a.png", "support/admin/b.png"},
-        )
-        self.assertEqual(adjuntos.actualizacion["$max"]["expiresAt"], expiracion)
+        self.assertEqual(adjuntos.consulta["conversationUserId"], "cliente-1")
+        self.assertEqual(adjuntos.consulta["status"], "active")
+        self.assertEqual(adjuntos.consulta["expiresAt"]["$lt"], expiracion)
+        self.assertEqual(adjuntos.actualizacion["$set"]["expiresAt"], expiracion)
 
     def test_conserva_archivo_hasta_que_ttl_retire_mensaje_vencido(self):
         expiracion = datetime.now(timezone.utc) - timedelta(days=1)
