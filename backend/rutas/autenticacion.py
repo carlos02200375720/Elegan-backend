@@ -8,6 +8,7 @@ from backend.modelo.autenticacion import (
 )
 from backend.logica.autenticacion import (
     crear_token,
+    invalidar_sesiones_usuario,
     iniciar_sesion,
     iniciar_sesion_google,
     registrar_cliente,
@@ -82,7 +83,8 @@ def mi_cuenta(user=Depends(usuario_actual)):
 
 
 @router_movil.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout():
+def logout(user=Depends(usuario_actual), db=Depends(obtener_db)):
+    invalidar_sesiones_usuario(db, user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -105,5 +107,6 @@ def mi_cuenta_admin(user=Depends(usuario_actual_admin)):
 
 
 @router_admin.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout_admin():
+def logout_admin(user=Depends(usuario_actual_admin), db=Depends(obtener_db)):
+    invalidar_sesiones_usuario(db, user)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
