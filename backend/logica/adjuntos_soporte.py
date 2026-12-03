@@ -116,6 +116,7 @@ def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
 
     ahora = _ahora()
     coleccion = db[COLECCION]
+    bucket = storage.Client().bucket(settings.gcs_private_bucket_name)
     resultado = {"claimed": 0, "deleted": 0, "retained": 0, "failed": 0}
     for _ in range(max(1, min(int(limite), 200))):
         owner = f"cleanup-{id(resultado)}-{_ahora().timestamp()}"
@@ -172,8 +173,7 @@ def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
             continue
 
         try:
-            blob = storage.Client().bucket(settings.gcs_private_bucket_name).blob(nombre)
-            blob.delete()
+            bucket.blob(nombre).delete()
         except NotFound:
             pass
         except Exception:
