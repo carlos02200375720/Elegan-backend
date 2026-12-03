@@ -152,7 +152,13 @@ def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
             continue
 
         referencia = db["supportMessages"].find_one(
-            {"mediaUrl": PREFIJO + nombre},
+            {
+                "mediaUrl": PREFIJO + nombre,
+                "$or": [
+                    {"expiresAt": {"$gt": ahora}},
+                    {"expiresAt": {"$exists": False}},
+                ],
+            },
             {"_id": 1},
         )
         if referencia:
