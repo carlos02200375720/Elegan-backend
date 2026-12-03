@@ -10,7 +10,6 @@ from backend.logica.recomendaciones_datos import (
     _candidatos_por_categoria,
     _historial_y_categorias,
     _ids,
-    _filtro_stock_disponible,
 )
 from backend.logica.recomendaciones_puntuacion import (
     diversificar_ranking,
@@ -58,7 +57,6 @@ def obtener_recomendaciones(
     candidatos_ids.update(senales_producto.keys())
     candidatos_ids.update(_candidatos_por_categoria(db, list(senales_categoria), 250))
     candidatos_ids.update(_ids(list(db["products"].find(
-        {"isActive": True, **_filtro_stock_disponible()},
         {"_id": 1},
     ).sort("updatedAt", DESCENDING).limit(350)), "_id"))
 
@@ -133,14 +131,10 @@ def obtener_recomendaciones(
             {
                 "$text": {"$search": consulta},
                 "isActive": True,
-                **_filtro_stock_disponible(),
             },
             {"_id": 1, "searchScore": {"$meta": "textScore"}},
         ).sort([("searchScore", {"$meta": "textScore"})]).limit(350)
         candidatos_ids.update(_ids(list(productos_busqueda), "_id"))
-
-    if not candidatos_ids:
-        return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
     historical_products = {}
     if user_id or visitor_id:
@@ -157,25 +151,21 @@ def obtener_recomendaciones(
     candidate_filter: dict[str, Any] = {
         "_id": {"$in": list(candidatos_ids), "$nin": list(exclusiones)},
         "isActive": True,
-        **_filtro_stock_disponible(),
     }
     if categoria:
         candidate_filter["category"] = categoria
     if consulta:
         candidate_filter["$text"] = {"$search": consulta}
-    products = list(db["products"].find(
-        candidate_filter,
-        {
-            "_id": 1,
-            "category": 1,
-            "price": 1,
-            "reviewCount": 1,
-            "rating": 1,
-            "isFeatured": 1,
-            "createdAt": 1,
-            "updatedAt": 1,
-        },
-    ))
+    projection = {
+        "_id": 1, "category": 1, "price": 1, "reviewCount": 1,
+        "rating": 1, "isFeatured": 1, "createdAt": 1, "updatedAt": 1,
+    }
+    products = list(db["products"].find(candidate_filter, projection))
+    if not products:
+        # Igual que el catálogo público: todos los publicados, sin filtro de stock.
+        # También recupera candidatos con IDs históricos de distinto tipo BSON.
+        candidate_filter.pop("_id", None)
+        products = list(db["products"].find(candidate_filter, projection))
     if not products:
         return {"items": [], "strategy": "personalizada" if user_id or visitor_id else "popularidad", "placement": ubicacion}
 
@@ -256,13 +246,13 @@ def obtener_recomendaciones(
     total_ranked = len(selected)
     page_items = selected[offset:offset + limite]
     selected_ids = [str(item["_id"]) for item in page_items]
+    selected_db_ids = [item["_id"] for item in page_items]
     full_products = {
         str(item["_id"]): item
         for item in db["products"].find(
             {
-                "_id": {"$in": selected_ids},
+                "_id": {"$in": selected_db_ids},
                 "isActive": True,
-                **_filtro_stock_disponible(),
             }
         )
     }
