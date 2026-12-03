@@ -196,7 +196,9 @@ def obtener_recomendaciones(
                         precios_usuario.append(float(product.get("price", 0)))
                     except (TypeError, ValueError):
                         pass
-                if reciente:
+                # El catálogo debe mostrar todos los productos publicados y disponibles.
+                # La exclusión de compras recientes se reserva para recomendaciones de inicio/detalle.
+                if reciente and ubicacion != "catalog":
                     vistos_comprados_recientes.add(product_id)
     if user_id or visitor_id:
         for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)):
