@@ -262,7 +262,7 @@ def obtener_recomendaciones(
             {
                 "_id": {"$in": selected_ids},
                 "isActive": True,
-                "stock": {"$gt": 0},
+                **_filtro_stock_disponible(),
             }
         )
     }
