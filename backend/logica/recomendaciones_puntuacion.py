@@ -41,6 +41,7 @@ def puntuar_y_seleccionar(
         sorted(precios_usuario)[len(precios_usuario) // 2]
         if precios_usuario else 0.0
     )
+    ahora_utc = _fecha_utc(ahora)
     scored: list[tuple[float, dict]] = []
     for product in products:
         product_id = str(product["_id"])
@@ -85,7 +86,7 @@ def puntuar_y_seleccionar(
             score += 1.5
         created = product.get("createdAt")
         if isinstance(created, datetime):
-            age_days = max(0.0, (ahora - _fecha_utc(created)).total_seconds() / 86400)
+            age_days = max(0.0, (ahora_utc - _fecha_utc(created)).total_seconds() / 86400)
             score += 2.0 * max(0.0, 1.0 - age_days / 45.0)
         scored.append((score, product))
 
