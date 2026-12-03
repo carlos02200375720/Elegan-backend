@@ -95,15 +95,23 @@ def renovar_adjuntos_conversacion(db, user_id: str, expires_at: datetime):
         {"userId": str(user_id), "mediaUrl": {"$regex": "^/api/movil/messages/media/support/"}},
         {"mediaUrl": 1},
     ).batch_size(100)
-    nombres = {
-        nombre for mensaje in mensajes
-        if (nombre := object_name_desde_url(mensaje.get("mediaUrl")))
-    }
-    if nombres:
-        db[COLECCION].update_many(
-            {"_id": {"$in": list(nombres)}, "status": "active"},
-            {"$max": {"expiresAt": expires_at}, "$set": {"updatedAt": _ahora()}},
-        )
+    lote: set[str] = set()
+
+    def renovar_lote():
+        if lote:
+            db[COLECCION].update_many(
+                {"_id": {"$in": list(lote)}, "status": "active"},
+                {"$max": {"expiresAt": expires_at}, "$set": {"updatedAt": _ahora()}},
+            )
+            lote.clear()
+
+    for mensaje in mensajes:
+        nombre = object_name_desde_url(mensaje.get("mediaUrl"))
+        if nombre:
+            lote.add(nombre)
+        if len(lote) >= 100:
+            renovar_lote()
+    renovar_lote()
 
 
 def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
