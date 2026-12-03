@@ -3,6 +3,7 @@ import unittest
 from backend.logica.recomendaciones_datos import (
     _candidatos_por_categoria,
     _candidatos_recientes,
+    _filtro_stock_disponible,
 )
 
 
@@ -47,7 +48,10 @@ class RecomendacionesColdStartTest(unittest.TestCase):
         result = _candidatos_recientes(db, 350)
 
         self.assertEqual(result, ["product-out-of-stock"])
-        self.assertEqual(db.products.query, {"isActive": True})
+        self.assertEqual(
+            db.products.query,
+            {"isActive": True, **_filtro_stock_disponible()},
+        )
         self.assertEqual(db.products.projection, {"_id": 1})
 
     def test_category_candidates_match_published_catalog_without_stock_filter(self):
@@ -58,7 +62,13 @@ class RecomendacionesColdStartTest(unittest.TestCase):
         self.assertEqual(result, ["product-out-of-stock"])
         self.assertEqual(
             db.products.query,
-            {"isActive": True, "category": {"$in": ["ropa"]}},
+            {
+                "isActive": True,
+                "$and": [
+                    _filtro_stock_disponible(),
+                    {"category": {"$in": ["ropa"]}},
+                ],
+            },
         )
 
 
