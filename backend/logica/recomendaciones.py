@@ -9,6 +9,7 @@ from backend.logica.recomendaciones_datos import (
     ESTADOS_VENTA_VALIDOS,
     _candidatos_por_categoria,
     _candidatos_recientes,
+    _filtro_stock_disponible,
     _historial_y_categorias,
     _ids,
 )
@@ -130,6 +131,7 @@ def obtener_recomendaciones(
             {
                 "$text": {"$search": consulta},
                 "isActive": True,
+                **_filtro_stock_disponible(),
             },
             {"_id": 1, "searchScore": {"$meta": "textScore"}},
         ).sort([("searchScore", {"$meta": "textScore"})]).limit(350)
@@ -150,6 +152,7 @@ def obtener_recomendaciones(
     candidate_filter: dict[str, Any] = {
         "_id": {"$in": list(candidatos_ids), "$nin": list(exclusiones)},
         "isActive": True,
+        **_filtro_stock_disponible(),
     }
     if categoria:
         candidate_filter["category"] = categoria
@@ -252,6 +255,7 @@ def obtener_recomendaciones(
             {
                 "_id": {"$in": selected_db_ids},
                 "isActive": True,
+                **_filtro_stock_disponible(),
             }
         )
     }
