@@ -27,7 +27,7 @@ class _Products:
         self.query = query
         self.projection = projection
         # The query is asserted separately; this fake returns a candidate row.
-        return _Cursor([{"_id": "product-out-of-stock"}])
+        return _Cursor([{"_id": "product-available"}])
 
 
 class _Database:
@@ -53,7 +53,7 @@ class RecomendacionesColdStartTest(unittest.TestCase):
         )
         self.assertEqual(db.products.projection, {"_id": 1})
 
-    def test_category_candidates_match_published_catalog_without_stock_filter(self):
+    def test_category_candidates_keep_stock_eligibility_filter(self):
         db = _Database()
 
         result = _candidatos_por_categoria(db, ["ropa"], 20)
