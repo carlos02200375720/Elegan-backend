@@ -52,7 +52,6 @@ from backend.logica.mensajes import (
     inicializar_indices_mensajes,
     migrar_conversaciones_sin_expiracion,
 )
-from backend.logica.adjuntos_soporte import inicializar_indices_adjuntos_soporte
 from backend.logica.autenticacion import inicializar_super_admin
 from backend.logica.tareas_multimedia import (
     inicializar_indices_tareas_multimedia,
@@ -207,7 +206,6 @@ async def lifespan(application: FastAPI):
         inicializar_indices_cuentas_bancarias(database)
         inicializar_configuracion_contraentrega(database)
         inicializar_indices_mensajes(database)
-        inicializar_indices_adjuntos_soporte(database)
         inicializar_indices_tareas_multimedia(database)
         inicializar_indices_presencia(database)
         inicializar_indices_eventos_aprendizaje(database)
