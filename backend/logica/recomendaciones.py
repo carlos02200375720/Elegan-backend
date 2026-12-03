@@ -10,6 +10,7 @@ from backend.logica.recomendaciones_datos import (
     _candidatos_por_categoria,
     _historial_y_categorias,
     _ids,
+    _filtro_stock_disponible,
 )
 from backend.logica.recomendaciones_puntuacion import (
     diversificar_ranking,
@@ -57,7 +58,7 @@ def obtener_recomendaciones(
     candidatos_ids.update(senales_producto.keys())
     candidatos_ids.update(_candidatos_por_categoria(db, list(senales_categoria), 250))
     candidatos_ids.update(_ids(list(db["products"].find(
-        {"isActive": True, "stock": {"$gt": 0}},
+        {"isActive": True, **_filtro_stock_disponible()},
         {"_id": 1},
     ).sort("updatedAt", DESCENDING).limit(350)), "_id"))
 
@@ -132,7 +133,7 @@ def obtener_recomendaciones(
             {
                 "$text": {"$search": consulta},
                 "isActive": True,
-                "stock": {"$gt": 0},
+                **_filtro_stock_disponible(),
             },
             {"_id": 1, "searchScore": {"$meta": "textScore"}},
         ).sort([("searchScore", {"$meta": "textScore"})]).limit(350)
@@ -156,7 +157,7 @@ def obtener_recomendaciones(
     candidate_filter: dict[str, Any] = {
         "_id": {"$in": list(candidatos_ids), "$nin": list(exclusiones)},
         "isActive": True,
-        "stock": {"$gt": 0},
+        **_filtro_stock_disponible(),
     }
     if categoria:
         candidate_filter["category"] = categoria
