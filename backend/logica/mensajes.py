@@ -157,21 +157,6 @@ def listar_mensajes_admin(
     }
 
 
-def _actualizar_ciclo_vida_adjuntos(
-    db: Any, user_id: str, media_url: str | None, message_id: str, expires_at: datetime
-) -> None:
-    from backend.logica.adjuntos_soporte import (
-        asociar_adjunto_a_mensaje,
-        renovar_adjuntos_conversacion,
-    )
-
-    renovar_adjuntos_conversacion(db, user_id, expires_at)
-    try:
-        asociar_adjunto_a_mensaje(db, media_url, user_id, message_id, expires_at)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-
-
 def _validar_contenido(texto: Any, media_url: Any, media_type: Any) -> tuple[str, str | None, str | None]:
     valor = str(texto or "").strip()
     url = str(media_url or "").strip() or None
@@ -237,7 +222,6 @@ def crear_mensaje(db: Any, user: dict, datos: dict) -> dict:
         {"userId": user_id},
         {"$max": {"expiresAt": expiracion}},
     )
-    _actualizar_ciclo_vida_adjuntos(db, user_id, media_url, mensaje_id, expiracion)
     mensaje["expiresAt"] = expiracion
     try:
         coleccion.insert_one(mensaje)
@@ -291,7 +275,6 @@ def responder_mensaje_admin(
         {"userId": user_id},
         {"$max": {"expiresAt": expiracion}},
     )
-    _actualizar_ciclo_vida_adjuntos(db, user_id, media_url, mensaje_id, expiracion)
     mensaje["expiresAt"] = expiracion
     try:
         coleccion.insert_one(mensaje)
