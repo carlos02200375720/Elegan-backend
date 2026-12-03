@@ -108,6 +108,24 @@ class CicloVidaAdjuntosSoporteTest(unittest.TestCase):
         )
         self.assertEqual(adjuntos.actualizacion["$max"]["expiresAt"], expiracion)
 
+    def test_conserva_archivo_hasta_que_ttl_retire_mensaje_vencido(self):
+        expiracion = datetime.now(timezone.utc) - timedelta(days=1)
+        adjuntos = ColeccionFalsa()
+        mensajes = ColeccionFalsa(referencia={"_id": "mensaje-vencido", "expiresAt": expiracion})
+        db = BaseDatosFalsa(adjuntos=adjuntos, mensajes=mensajes)
+
+        with patch.object(
+            adjuntos_soporte.settings, "gcs_private_bucket_name", "bucket-privado"
+        ):
+            resultado = adjuntos_soporte.procesar_limpieza_adjuntos_soporte(
+                db, limite=1, habilitada=True
+            )
+
+        fecha_reintento = adjuntos.actualizacion["$set"]["expiresAt"]
+        self.assertEqual(resultado["retained"], 1)
+        self.assertGreater(fecha_reintento, datetime.now(timezone.utc))
+        self.assertLessEqual(fecha_reintento, datetime.now(timezone.utc) + timedelta(hours=1, seconds=2))
+
     def test_no_extiende_retencion_mas_alla_de_expiracion_del_mensaje(self):
         expiracion = datetime.now(timezone.utc) + timedelta(days=2)
         adjuntos = ColeccionFalsa()
@@ -123,7 +141,7 @@ class CicloVidaAdjuntosSoporteTest(unittest.TestCase):
 
         self.assertEqual(resultado["retained"], 1)
         self.assertEqual(adjuntos.actualizacion["$set"]["expiresAt"], expiracion)
-        self.assertGreater(mensajes.consulta["$or"][0]["expiresAt"]["$gt"], datetime.now(timezone.utc))
+        self.assertEqual(mensajes.consulta, {"mediaUrl": "/api/movil/messages/media/support/admin/archivo.png"})
 
 
 if __name__ == "__main__":
