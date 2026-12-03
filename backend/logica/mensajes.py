@@ -118,17 +118,31 @@ def listar_mensajes_admin(
         hay_mas = len(filas) > limite
         filas = filas[:limite]
         documentos = []
+        user_ids = [
+            str(fila.get("userId") or "")
+            for fila in filas
+            if str(fila.get("userId") or "")
+        ]
+        usuarios = db["usuarios"].find(
+            {"_id": {"$in": user_ids}},
+            {"name": 1, "email": 1},
+        ) if user_ids else []
+        usuarios_por_id = {
+            str(usuario["_id"]): usuario for usuario in usuarios
+        }
         for fila in filas:
             ultimo = fila.get("lastMessage") or {}
             user_id_fila = str(fila.get("userId") or "")
+            usuario = usuarios_por_id.get(user_id_fila, {})
+            nombre_cliente = str(usuario.get("name") or "").strip()
+            correo_cliente = str(usuario.get("email") or "").strip()
+            if not nombre_cliente and ultimo.get("sender") == "user":
+                nombre_cliente = str(ultimo.get("senderName") or "").strip()
             mensaje = formatear_mensaje(ultimo)
             documentos.append({
                 "userId": user_id_fila,
-                "userName": (
-                    str(ultimo.get("senderName") or "Cliente")
-                    if ultimo.get("sender") == "user"
-                    else "Cliente " + user_id_fila[:8]
-                ),
+                "userName": nombre_cliente or "Cliente " + user_id_fila[:8],
+                "userEmail": correo_cliente,
                 "lastMessage": str(ultimo.get("text") or ""),
                 "updatedAt": fila["lastAt"].isoformat() if fila.get("lastAt") else None,
                 "messages": [mensaje],
