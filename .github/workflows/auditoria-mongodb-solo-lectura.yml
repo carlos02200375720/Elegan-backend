@@ -4,18 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: "Tipo de consulta"
+        description: "Tipo de consulta de metadatos"
         required: true
         type: choice
         options:
           - overview
           - collections
-          - sample
         default: overview
-      collection:
-        description: "Nombre exacto de colección (solo para sample)"
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -26,7 +21,7 @@ concurrency:
 
 jobs:
   audit:
-    name: Consultar MongoDB sin modificar datos
+    name: Consultar metadatos MongoDB sin leer documentos
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -35,7 +30,6 @@ jobs:
       MONGODB_PASSWORD: ${{ secrets.MONGODB_PASSWORD }}
       MONGODB_DATABASE: ${{ secrets.MONGODB_DATABASE }}
       AUDIT_OPERATION: ${{ inputs.operation }}
-      AUDIT_COLLECTION: ${{ inputs.collection }}
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
@@ -57,6 +51,5 @@ jobs:
           test -n "$MONGODB_PASSWORD" || { echo "::error::Falta el secreto MONGODB_PASSWORD"; exit 1; }
           test -n "$MONGODB_DATABASE" || { echo "::error::Falta el secreto MONGODB_DATABASE"; exit 1; }
 
-      - name: Ejecutar consulta de solo lectura
+      - name: Ejecutar auditoría de metadatos de solo lectura
         run: python scripts/auditoria_mongodb_solo_lectura.py
-
