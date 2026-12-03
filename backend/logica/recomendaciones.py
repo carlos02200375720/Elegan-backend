@@ -21,6 +21,13 @@ from backend.logica.ml_conversion_modelo import reordenar_con_modelo_conversion
 from backend.logica.ml_perfiles_usuario import obtener_senales_interes
 
 
+def _fecha_utc(value: Any) -> datetime | None:
+    """Normaliza fechas MongoDB naive (UTC) y aware a UTC-aware."""
+    if not isinstance(value, datetime):
+        return None
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 def obtener_recomendaciones(
     db: Any,
     user_id: str | None = None,
@@ -183,7 +190,8 @@ def obtener_recomendaciones(
     if user_id:
         for order in compras_usuario:
             created = order.get("createdAt")
-            reciente = isinstance(created, datetime) and created >= ahora - timedelta(days=30)
+            created_utc = _fecha_utc(created)
+            reciente = created_utc is not None and created_utc >= ahora - timedelta(days=30)
             for item in order.get("items", []):
                 product_id = str(item.get("productId") or "")
                 product = historical_products.get(product_id)
