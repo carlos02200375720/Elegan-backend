@@ -159,12 +159,15 @@ def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
                     {"expiresAt": {"$exists": False}},
                 ],
             },
-            {"_id": 1},
+            {"_id": 1, "expiresAt": 1},
         )
         if referencia:
+            expiracion = referencia.get("expiresAt")
+            if not isinstance(expiracion, datetime) or expiracion <= ahora:
+                expiracion = ahora + timedelta(days=RETENCION_DIAS)
             coleccion.update_one(
                 {"_id": adjunto["_id"], "status": "deleting", "leaseOwner": owner},
-                {"$set": {"status": "active", "expiresAt": _ahora() + timedelta(days=RETENCION_DIAS),
+                {"$set": {"status": "active", "expiresAt": expiracion,
                           "updatedAt": _ahora()},
                  "$unset": {"leaseOwner": "", "leaseUntil": ""}},
             )
