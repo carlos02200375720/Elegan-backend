@@ -1,6 +1,9 @@
 import unittest
 
-from backend.logica.recomendaciones_datos import _candidatos_por_categoria
+from backend.logica.recomendaciones_datos import (
+    _candidatos_por_categoria,
+    _candidatos_recientes,
+)
 
 
 class _Cursor:
@@ -36,6 +39,14 @@ class _Database:
 
 
 class RecomendacionesColdStartTest(unittest.TestCase):
+    def test_recent_candidates_query_published_products_and_projects_id(self):
+        db = _Database()
+
+        result = _candidatos_recientes(db, 350)
+
+        self.assertEqual(result, ["product-out-of-stock"])
+        self.assertEqual(db.products.query, {"isActive": True})
+
     def test_category_candidates_match_published_catalog_without_stock_filter(self):
         db = _Database()
 
