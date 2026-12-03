@@ -3,7 +3,6 @@ from typing import Any
 
 from fastapi import HTTPException
 
-CAMPOS_PROTEGIDOS = {"_id", "userId", "role", "createdAt", "updatedAt"}
 CAMPOS_USUARIO = {"name", "email", "phone", "address", "city"}
 
 
