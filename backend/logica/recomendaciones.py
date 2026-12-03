@@ -8,6 +8,7 @@ from pymongo import DESCENDING
 from backend.logica.recomendaciones_datos import (
     ESTADOS_VENTA_VALIDOS,
     _candidatos_por_categoria,
+    _candidatos_recientes,
     _historial_y_categorias,
     _ids,
 )
@@ -56,9 +57,7 @@ def obtener_recomendaciones(
     candidatos_ids = set(ventas)
     candidatos_ids.update(senales_producto.keys())
     candidatos_ids.update(_candidatos_por_categoria(db, list(senales_categoria), 250))
-    candidatos_ids.update(_ids(list(db["products"].find(
-        {"_id": 1},
-    ).sort("updatedAt", DESCENDING).limit(350)), "_id"))
+    candidatos_ids.update(_candidatos_recientes(db, 350))
 
     likes: list[dict] = []
     guardados: list[dict] = []
