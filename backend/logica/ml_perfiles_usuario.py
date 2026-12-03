@@ -126,7 +126,17 @@ def obtener_senales_interes(
         {"signalType": 1, "signalValue": 1, "score": 1, "lastEventAt": 1},
     ).sort("lastEventAt", DESCENDING).limit(5000):
         last = signal.get("lastEventAt")
-        age_days = max(0.0, (now - last).total_seconds() / 86400) if isinstance(last, datetime) else 365.0
+        if isinstance(last, datetime):
+            # PyMongo puede devolver fechas naive (UTC por defecto) o aware.
+            # Normalizamos ambas representaciones a UTC antes de restarlas.
+            last_utc = (
+                last.replace(tzinfo=timezone.utc)
+                if last.tzinfo is None
+                else last.astimezone(timezone.utc)
+            )
+            age_days = max(0.0, (now - last_utc).total_seconds() / 86400)
+        else:
+            age_days = 365.0
         decayed = float(signal.get("score") or 0.0) * math.exp(-age_days / 30.0)
         target = categories if signal.get("signalType") == "category" else products
         value = str(signal.get("signalValue") or "")
