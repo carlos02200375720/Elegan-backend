@@ -44,6 +44,10 @@ def inicializar_indices_adjuntos_soporte(db):
                            name="idx_support_attachments_cleanup")
     coleccion.create_index([("ownerId", ASCENDING), ("createdAt", ASCENDING)],
                            name="idx_support_attachments_owner_created")
+    coleccion.create_index(
+        [("conversationUserId", ASCENDING), ("status", ASCENDING), ("expiresAt", ASCENDING)],
+        name="idx_support_attachments_conversation_expiry",
+    )
     coleccion.create_index([("leaseUntil", ASCENDING)],
                            name="idx_support_attachments_lease")
 
@@ -91,27 +95,15 @@ def asociar_adjunto_a_mensaje(db, media_url: str | None, user_id: str,
 
 
 def renovar_adjuntos_conversacion(db, user_id: str, expires_at: datetime):
-    mensajes = db["supportMessages"].find(
-        {"userId": str(user_id), "mediaUrl": {"$regex": "^/api/movil/messages/media/support/"}},
-        {"mediaUrl": 1},
-    ).batch_size(100)
-    lote: set[str] = set()
-
-    def renovar_lote():
-        if lote:
-            db[COLECCION].update_many(
-                {"_id": {"$in": list(lote)}, "status": "active"},
-                {"$max": {"expiresAt": expires_at}, "$set": {"updatedAt": _ahora()}},
-            )
-            lote.clear()
-
-    for mensaje in mensajes:
-        nombre = object_name_desde_url(mensaje.get("mediaUrl"))
-        if nombre:
-            lote.add(nombre)
-        if len(lote) >= 100:
-            renovar_lote()
-    renovar_lote()
+    """Renueva adjuntos registrados usando un índice, sin recorrer el historial."""
+    db[COLECCION].update_many(
+        {
+            "conversationUserId": str(user_id),
+            "status": "active",
+            "expiresAt": {"$lt": expires_at},
+        },
+        {"$set": {"expiresAt": expires_at, "updatedAt": _ahora()}},
+    )
 
 
 def procesar_limpieza_adjuntos_soporte(db, limite: int = 50,
