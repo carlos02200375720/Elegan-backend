@@ -8,9 +8,10 @@ from backend.logica.paginacion import obtener_pagina
 from backend.logica.mensajes_base import coleccion_mensajes, formatear_mensaje
 
 def listar_mensajes(
-    db: Any, user: dict, limit: int = 50, cursor: str | None = None
+    db: Any, user: dict, limit: int = 50, cursor: str | None = None,
+    paginador=None,
 ) -> dict:
-    pagina = obtener_pagina(
+    pagina = (paginador or obtener_pagina)(
         coleccion_mensajes(db), {"userId": str(user["_id"])},
         limit=limit, cursor=cursor, direccion=-1,
     )
@@ -26,11 +27,12 @@ def listar_mensajes(
 def listar_mensajes_admin(
     db: Any, user_id: str | None = None,
     limit: int = 50, cursor: str | None = None,
+    paginador=None,
 ) -> dict:
     coleccion = coleccion_mensajes(db)
     if user_id:
         # El panel abre el tramo más reciente y solicita páginas anteriores al desplazarse.
-        pagina = obtener_pagina(
+        pagina = (paginador or obtener_pagina)(
             coleccion, {"userId": user_id},
             limit=limit, cursor=cursor, direccion=-1,
         )
