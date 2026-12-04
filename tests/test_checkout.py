@@ -5,6 +5,11 @@ from fastapi import HTTPException
 
 from backend.logica.carrito import agregar_al_carrito
 from backend.logica.checkout import _checkout_key, crear_orden_pago
+from backend.logica.pagos_contraentrega import (
+    preparar_pago_contraentrega,
+    validar_producto_para_contraentrega,
+)
+from backend.logica.pagos_transferencia import preparar_pago_transferencia
 
 
 class FakeSession:
@@ -116,6 +121,59 @@ class CheckoutValidationTest(unittest.TestCase):
 
         self.assertEqual(error.exception.status_code, 400)
         self.assertEqual(error.exception.detail, "INVALID_IDEMPOTENCY_KEY")
+
+
+    def test_contraentrega_requiere_aceptacion_de_terminos_actuales(self):
+        db = FakeDatabase({
+            "cash_on_delivery": FakeCollection(document={"enabled": True})
+        })
+
+        with self.assertRaises(HTTPException) as error:
+            preparar_pago_contraentrega(
+                db,
+                {"cashOnDeliveryAccepted": False, "cashOnDeliveryTermsVersion": ""},
+                __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+            )
+
+        self.assertEqual(error.exception.status_code, 400)
+        self.assertEqual(error.exception.detail, "COD_TERMS_NOT_ACCEPTED")
+
+    def test_contraentrega_respeta_bloqueo_global(self):
+        db = FakeDatabase({
+            "cash_on_delivery": FakeCollection(document={"enabled": False})
+        })
+
+        with self.assertRaises(HTTPException) as error:
+            preparar_pago_contraentrega(
+                db,
+                {"cashOnDeliveryAccepted": True, "cashOnDeliveryTermsVersion": "2026-11-19"},
+                __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+            )
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(error.exception.detail, "COD_DISABLED")
+
+    def test_contraentrega_respeta_bloqueo_por_producto(self):
+        with self.assertRaises(HTTPException) as error:
+            validar_producto_para_contraentrega({"allowCashOnDelivery": False})
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(error.exception.detail, "COD_PRODUCT_NOT_ALLOWED")
+
+    def test_transferencia_rechaza_cuenta_bancaria_inactiva(self):
+        db = FakeDatabase({
+            "bank_accounts": FakeCollection(document=None)
+        })
+
+        with self.assertRaises(HTTPException) as error:
+            preparar_pago_transferencia(
+                db,
+                {"bankAccountId": "bank-1"},
+                __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+            )
+
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(error.exception.detail, "BANK_ACCOUNT_UNAVAILABLE")
 
 
 if __name__ == "__main__":
