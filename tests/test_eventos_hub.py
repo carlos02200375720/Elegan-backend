@@ -1,6 +1,6 @@
 import unittest
 
-from backend.rutas.eventos import _RealtimeHub
+from backend.rutas.eventos_hub import _RealtimeHub
 
 
 class RealtimeHubRoutingTest(unittest.TestCase):
@@ -24,6 +24,12 @@ class RealtimeHubRoutingTest(unittest.TestCase):
         self.assertEqual(
             recipients, {self.admin, self.guest, self.user_one, self.user_two}
         )
+
+    
+    def test_private_deletions_resync_all_mobile_clients_without_exposing_record(self):
+        recipients = self.hub._destinatarios_eliminacion_privada()
+        self.assertEqual(recipients, {self.guest, self.user_one, self.user_two})
+        self.assertNotIn(self.admin, recipients)
 
     def test_presence_events_are_admin_only(self):
         recipients = self.hub._destinatarios_evento("user_presence", "user-1", "user-1")
