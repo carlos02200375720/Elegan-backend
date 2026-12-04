@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
@@ -132,7 +133,7 @@ class CheckoutValidationTest(unittest.TestCase):
             preparar_pago_contraentrega(
                 db,
                 {"cashOnDeliveryAccepted": False, "cashOnDeliveryTermsVersion": ""},
-                __import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+                datetime.now(timezone.utc),
             )
 
         self.assertEqual(error.exception.status_code, 400)
