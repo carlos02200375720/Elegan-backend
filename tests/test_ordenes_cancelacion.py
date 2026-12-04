@@ -15,6 +15,8 @@ class CancelacionOrdenTest(unittest.TestCase):
             "products": products,
         }[name]
         updated = {**order, "status": "cancelado"}
+        if order.get("paymentMethod") == "bank_transfer" and order.get("paymentStatus") != "verified":
+            updated["paymentStatus"] = "cancelled"
         orders.find_one.side_effect = [order, updated]
         orders.update_one.return_value = SimpleNamespace(modified_count=1)
         session = MagicMock()
