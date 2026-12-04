@@ -78,7 +78,9 @@ def guardar_adjunto_soporte_privado(
         raise HTTPException(status_code=503, detail="PRIVATE_SUPPORT_UPLOAD_FAILED") from error
 
 
-def obtener_adjunto_soporte_privado(db: Any, user: dict, object_name: str):
+def obtener_adjunto_soporte_privado(
+    db: Any, user: dict, object_name: str, coleccion_provider=None
+):
     """Autoriza la descarga comprobando que el objeto pertenece a un mensaje visible."""
     if not object_name.startswith("support/") or ".." in object_name.split("/"):
         raise HTTPException(status_code=404, detail="ATTACHMENT_NOT_FOUND")
@@ -98,7 +100,7 @@ def obtener_adjunto_soporte_privado(db: Any, user: dict, object_name: str):
     consulta = {"mediaUrl": url}
     if not es_admin:
         consulta["userId"] = user_id
-    if coleccion_mensajes(db).find_one(consulta, projection={"_id": 1}) is None:
+    if (coleccion_provider or coleccion_mensajes)(db).find_one(consulta, projection={"_id": 1}) is None:
         raise HTTPException(status_code=404, detail="ATTACHMENT_NOT_FOUND")
     if not settings.gcs_private_bucket_name:
         raise HTTPException(status_code=503, detail="PRIVATE_SUPPORT_STORAGE_NOT_CONFIGURED")
