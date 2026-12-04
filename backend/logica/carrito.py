@@ -65,6 +65,8 @@ def agregar_al_carrito(db: Any, user: dict, datos: dict) -> dict:
     producto = db[NOMBRE_COLECCION_PRODUCTOS].find_one({"_id": product_id})
     if producto is None:
         raise HTTPException(status_code=404, detail="PRODUCT_NOT_FOUND")
+    if producto.get("isActive") is not True:
+        raise HTTPException(status_code=409, detail="PRODUCT_UNAVAILABLE")
 
     validar_importe_entero(producto.get("price"), permitir_cero=False)
     cantidad = datos.get("quantity", 1)
