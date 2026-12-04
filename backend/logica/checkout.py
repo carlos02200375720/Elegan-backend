@@ -121,6 +121,10 @@ def crear_orden_pago(db: Any, user: dict, data: dict, idempotency_key: str | Non
             product = db[PRODUCTOS].find_one({"_id": product_id}, session=session)
             if product is None:
                 raise HTTPException(status_code=409, detail="PRODUCT_NOT_FOUND")
+            # Un producto que dejó de estar publicado no puede comprarse
+            # aunque ya estuviera guardado en el carrito del cliente.
+            if product.get("isActive") is not True:
+                raise HTTPException(status_code=409, detail="PRODUCT_UNAVAILABLE")
             if method == "cash_on_delivery":
                 validar_producto_para_contraentrega(product)
             price = _money(product.get("price"))
