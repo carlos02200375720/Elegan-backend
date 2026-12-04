@@ -177,5 +177,46 @@ class CheckoutValidationTest(unittest.TestCase):
         self.assertEqual(error.exception.detail, "BANK_ACCOUNT_UNAVAILABLE")
 
 
+    def test_checkout_reserva_stock_con_condicion_atomica_y_suma_cantidades(self):
+        cart_items = [
+            {"_id": "cart-1", "productId": "product-1", "quantity": 1},
+            {"_id": "cart-2", "productId": "product-1", "quantity": 1},
+        ]
+        products = FakeCollection(document={
+            "_id": "product-1", "isActive": True, "price": 100,
+            "stock": 2, "name": "Producto", "shippingMethods": [],
+        })
+        products.update_one.return_value = type("UpdateResult", (), {"modified_count": 1})()
+        db = FakeDatabase({
+            "checkout_idempotency": FakeCollection(),
+            "cart": FakeCollection(documents=cart_items),
+            "products": products,
+            "orders": FakeCollection(),
+        })
+        data = {
+            "paymentMethod": "bank_transfer",
+            "bankAccountId": "bank-1",
+            "selectedCartItemIds": ["cart-1", "cart-2"],
+            "idempotencyKey": "atomic-stock-test",
+            "customerName": "Cliente",
+            "phone": "8090000000",
+            "address": "Calle 1",
+            "city": "Santo Domingo",
+        }
+
+        with patch(
+            "backend.logica.checkout.preparar_pago_transferencia",
+            return_value={"paymentStatus": "awaiting_proof"},
+        ):
+            result = crear_orden_pago(db, {"_id": "user-1"}, data)
+
+        self.assertTrue(result["success"])
+        stock_filter, stock_update = products.update_one.call_args.args[:2]
+        self.assertEqual(stock_filter, {"_id": "product-1", "stock": {"$gte": 2}})
+        self.assertEqual(stock_update, {"$inc": {"stock": -2}})
+        db["orders"].insert_one.assert_called_once()
+        db["cart"].delete_many.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
