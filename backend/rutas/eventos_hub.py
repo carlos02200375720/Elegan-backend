@@ -22,7 +22,13 @@ COLECCIONES_PUBLICAS_MOVIL = {
 
 
 class _RealtimeHub:
-    """Un único Change Stream por instancia de backend, compartido por sus sockets."""
+    """Fan-out por instancia: cada instancia Cloud Run observa MongoDB y notifica sus sockets locales.
+
+    MongoDB entrega cada cambio a cada Change Stream activo. Así, las instancias
+    no necesitan compartir memoria ni conexiones WebSocket, y una instancia puede
+    notificar a sus propios clientes aunque el cambio se haya originado en otra.
+    El coste es un Change Stream por instancia activa; no es un bus centralizado.
+    """
 
     def __init__(self):
         self._db = None
@@ -73,6 +79,10 @@ class _RealtimeHub:
                     conexiones.discard(websocket)
                     if not conexiones:
                         self._mobile_by_user.pop(user_id, None)
+
+    def _destinatarios_eliminacion_privada(self) -> set[WebSocket]:
+        """Fuerza resincronización móvil sin revelar qué registro privado se eliminó."""
+        return set(self._mobile_clients)
 
     def _destinatarios_evento(
         self, collection: str, owner_id: str, document_id: str
@@ -143,10 +153,28 @@ class _RealtimeHub:
                             "operation": event.get("operationType"),
                             "documentId": document_id,
                         }
-                        destinatarios = self._destinatarios_evento(
-                            collection, owner_id, document_id
-                        )
-                        await self._enviar_en_lotes(destinatarios, payload)
+                        operation = event.get("operationType")
+                        if (
+                            operation == "delete"
+                            and collection not in COLECCIONES_PUBLICAS_MOVIL
+                            and collection != "user_presence"
+                        ):
+                            # En una eliminación MongoDB no incluye fullDocument.
+                            # Sin preimágenes habilitadas no se puede resolver con
+                            # seguridad el propietario; solo Admin recibe metadatos
+                            # y los móviles reciben una señal genérica de resincronización.
+                            await self._enviar_en_lotes(
+                                set(self._admin_clients), payload
+                            )
+                            await self._enviar_en_lotes(
+                                self._destinatarios_eliminacion_privada(),
+                                {"type": "resync_required"},
+                            )
+                        else:
+                            destinatarios = self._destinatarios_evento(
+                                collection, owner_id, document_id
+                            )
+                            await self._enviar_en_lotes(destinatarios, payload)
 
                     now = asyncio.get_running_loop().time()
                     if now - last_heartbeat >= 20:
@@ -177,15 +205,3 @@ async def iniciar_observador_eventos(db):
 async def detener_observador_eventos():
     await _hub.stop()
 
-
- 
-
-_hub = _RealtimeHub()
-
-
-async def iniciar_observador_eventos(db):
-    await _hub.start(db)
-
-
-async def detener_observador_eventos():
-    await _hub.stop()
