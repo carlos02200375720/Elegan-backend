@@ -73,7 +73,7 @@ def _liberar_transferencias_vencidas(db: Any) -> None:
                 for item in order.get("items", []):
                     quantity = item.get("quantity")
                     if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
-                        raise ValueError("INVALID_ORDER_INVENTORY")
+                        raise HTTPException(status_code=409, detail="INVALID_ORDER_INVENTORY")
                     db[PRODUCTOS].update_one(
                         {"_id": item["productId"]},
                         {"$inc": {"stock": quantity}},
