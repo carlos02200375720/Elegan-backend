@@ -8,7 +8,21 @@ from backend.logica.mensajes_base import (
     inicializar_indices_mensajes,
     formatear_mensaje,
 )
-from backend.logica.mensajes_consultas import listar_mensajes, listar_mensajes_admin
+from backend.logica.paginacion import obtener_pagina
+from backend.logica.mensajes_consultas import (
+    listar_mensajes as _listar_mensajes,
+    listar_mensajes_admin as _listar_mensajes_admin,
+)
+
+
+def listar_mensajes(db, user, limit=50, cursor=None):
+    return _listar_mensajes(db, user, limit, cursor, paginador=obtener_pagina)
+
+
+def listar_mensajes_admin(db, user_id=None, limit=50, cursor=None):
+    return _listar_mensajes_admin(
+        db, user_id, limit, cursor, paginador=obtener_pagina
+    )
 from backend.logica.mensajes_escritura import (
     _validar_contenido,
     crear_mensaje,
