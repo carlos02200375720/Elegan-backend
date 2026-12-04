@@ -36,7 +36,18 @@ class ColeccionFalsa:
         return None
 
     def update_one(self, filtro, actualizacion, upsert=False):
-        documento = self.find_one(filtro)
+        documento = next(
+            (
+                item for item in self.documentos
+                if all(
+                    item.get(campo) != esperado.get("$ne")
+                    if isinstance(esperado, dict) and "$ne" in esperado
+                    else item.get(campo) == esperado
+                    for campo, esperado in filtro.items()
+                )
+            ),
+            None,
+        )
         if documento is None:
             if not upsert:
                 return type("Resultado", (), {"matched_count": 0})()
