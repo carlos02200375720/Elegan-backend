@@ -56,7 +56,12 @@ def _liberar_transferencias_vencidas(db: Any) -> None:
             if order is None:
                 return
             changed = db[ORDENES].update_one(
-                {"_id": order["_id"], "inventoryReserved": True},
+                {
+                    "_id": order["_id"],
+                    "paymentStatus": {"$in": ["awaiting_proof", "proof_rejected"]},
+                    "inventoryReserved": True,
+                    "expiresAt": {"$lte": now},
+                },
                 {"$set": {
                     "paymentStatus": "expired", "status": "cancelado",
                     "inventoryReserved": False, "reservationStatus": "released",
@@ -66,9 +71,12 @@ def _liberar_transferencias_vencidas(db: Any) -> None:
             )
             if changed.modified_count:
                 for item in order.get("items", []):
+                    quantity = item.get("quantity")
+                    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
+                        raise ValueError("INVALID_ORDER_INVENTORY")
                     db[PRODUCTOS].update_one(
                         {"_id": item["productId"]},
-                        {"$inc": {"stock": int(item["quantity"])}},
+                        {"$inc": {"stock": quantity}},
                         session=session,
                     )
         with db.client.start_session() as session:
