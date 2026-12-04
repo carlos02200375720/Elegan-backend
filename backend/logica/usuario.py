@@ -36,6 +36,9 @@ def actualizar_usuario_admin(db: Any, user: dict, datos: dict) -> dict:
         for campo, valor in datos.items()
         if campo in CAMPOS_USUARIO and valor is not None
     }
+    for campo in ("name", "phone", "address", "city"):
+        if campo in datos_limpios and isinstance(datos_limpios[campo], str):
+            datos_limpios[campo] = datos_limpios[campo].strip()
 
     if "email" in datos_limpios:
         email = str(datos_limpios["email"]).strip().lower()
@@ -97,6 +100,9 @@ def actualizar_usuario(db: Any, user: dict, datos: dict) -> dict:
         for campo, valor in datos.items()
         if campo in CAMPOS_USUARIO and valor is not None
     }
+    for campo in ("name", "phone", "address", "city"):
+        if campo in datos_limpios and isinstance(datos_limpios[campo], str):
+            datos_limpios[campo] = datos_limpios[campo].strip()
 
     if "email" in datos_limpios:
         email = str(datos_limpios["email"]).strip().lower()
