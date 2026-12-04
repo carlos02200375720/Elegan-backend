@@ -85,6 +85,12 @@ def actualizar_estado_orden(db: Any, order_id: str, status: str) -> dict:
 
         now = datetime.now(timezone.utc)
         changes = {"status": status, "updatedAt": now}
+        if (
+            status == "cancelado"
+            and existente.get("paymentMethod") == "bank_transfer"
+            and existente.get("paymentStatus") != "verified"
+        ):
+            changes["paymentStatus"] = "cancelled"
         release_stock = status == "cancelado" and existente.get("inventoryReserved") is True
         if release_stock:
             changes.update({
