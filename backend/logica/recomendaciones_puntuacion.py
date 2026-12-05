@@ -45,8 +45,6 @@ def puntuar_y_seleccionar(
     scored: list[tuple[float, dict]] = []
     for product in products:
         product_id = str(product["_id"])
-        if product_id in vistos_comprados_recientes:
-            continue
         cat = str(product.get("category") or "").strip()
         units = ventas.get(product_id, 0)
         engagement = (
@@ -107,7 +105,7 @@ def puntuar_y_seleccionar(
         selected_ids = {str(item["_id"]) for item in selected}
         for _, product in scored:
             product_id = str(product["_id"])
-            if product_id in selected_ids or product_id in vistos_comprados_recientes:
+            if product_id in selected_ids:
                 continue
             selected.append(product)
             selected_ids.add(product_id)
