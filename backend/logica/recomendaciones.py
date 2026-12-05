@@ -91,10 +91,10 @@ def obtener_recomendaciones(
             {"productId": 1, "createdAt": 1},
         ).sort("createdAt", DESCENDING).limit(100))
         carrito = list(db["cart"].find(
-            {"userId": user_id}, {"productId": 1, "createdAt": 1}
+            {"userId": user_id}, {"productId": 1, "createdAt": 1},
         ).sort("createdAt", DESCENDING).limit(100))
         vistas = list(db["product_views"].find(
-            {"userId": user_id, "createdAt": {"$gte": ahora - timedelta(days=30)}},
+            {"userId": user_id, "createdAt": {"$gte": ahora - timedelta(days=30)},
             {"productId": 1, "createdAt": 1},
         ).sort("createdAt", DESCENDING).limit(200))
         if visitor_id:
@@ -142,7 +142,7 @@ def obtener_recomendaciones(
         historical_products, preferred_categories = _historial_y_categorias(
             db,
             candidatos_ids,
-            [(likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)],
+            [(likes, 3), (guardadas, 4), (compartidos, 1), (carrito, 5), (vistas, 2)],
             compras_usuario,
         )
         candidatos_ids.update(_candidatos_por_categoria(db, preferred_categories, 250))
@@ -179,12 +179,8 @@ def obtener_recomendaciones(
 
     afinidad_categoria: Counter[str] = Counter()
     precios_usuario: list[float] = []
-    vistos_comprados_recientes: set[str] = set()
     if user_id:
         for order in compras_usuario:
-            created = order.get("createdAt")
-            created_utc = _fecha_utc(created)
-            reciente = created_utc is not None and created_utc >= ahora - timedelta(days=30)
             for item in order.get("items", []):
                 product_id = str(item.get("productId") or "")
                 product = historical_products.get(product_id)
@@ -196,10 +192,6 @@ def obtener_recomendaciones(
                         precios_usuario.append(float(product.get("price", 0)))
                     except (TypeError, ValueError):
                         pass
-                # El catálogo debe mostrar todos los productos publicados y disponibles.
-                # La exclusión de compras recientes se reserva para recomendaciones de inicio/detalle.
-                if reciente and ubicacion != "catalog":
-                    vistos_comprados_recientes.add(product_id)
     if user_id or visitor_id:
         for source, weight in ((likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)):
             for event in source:
@@ -226,7 +218,7 @@ def obtener_recomendaciones(
         views_global=views_global,
         afinidad_categoria=afinidad_categoria,
         precios_usuario=precios_usuario,
-        vistos_comprados_recientes=vistos_comprados_recientes,
+        vistos_comprados_recientes=set(),
         user_id=user_id,
         visitor_id=visitor_id,
         categoria=categoria,
