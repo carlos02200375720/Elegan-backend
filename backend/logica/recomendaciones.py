@@ -142,7 +142,7 @@ def obtener_recomendaciones(
         historical_products, preferred_categories = _historial_y_categorias(
             db,
             candidatos_ids,
-            [(likes, 3), (guardadas, 4), (compartidos, 1), (carrito, 5), (vistas, 2)],
+            [(likes, 3), (guardados, 4), (compartidos, 1), (carrito, 5), (vistas, 2)],
             compras_usuario,
         )
         candidatos_ids.update(_candidatos_por_categoria(db, preferred_categories, 250))
