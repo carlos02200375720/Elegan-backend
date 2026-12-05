@@ -96,12 +96,17 @@ def restablecer_contrasena(db, email: str, codigo: str, nueva_contrasena: str) -
         tokens.update_one({"_id": registro["_id"]}, {"$inc": {"attempts": 1}})
         raise HTTPException(status_code=400, detail="INVALID_OR_EXPIRED_RESET_CODE")
 
+    # Cambiar la contraseña y revocar sesiones en una sola operación atómica.
+    # Así ningún JWT emitido antes del restablecimiento seguirá siendo válido.
     resultado = db["usuarios"].update_one(
         {"_id": registro["userId"], "email": correo, "provider": "password"},
-        {"$set": {
-            "passwordHash": hash_contrasena(nueva_contrasena),
-            "updatedAt": ahora,
-        }},
+        {
+            "$set": {
+                "passwordHash": hash_contrasena(nueva_contrasena),
+                "updatedAt": ahora,
+            },
+            "$inc": {"sessionVersion": 1},
+        },
     )
     if resultado.matched_count != 1:
         tokens.delete_one({"_id": registro["_id"]})
