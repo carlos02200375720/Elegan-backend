@@ -94,7 +94,7 @@ def obtener_recomendaciones(
             {"userId": user_id}, {"productId": 1, "createdAt": 1},
         ).sort("createdAt", DESCENDING).limit(100))
         vistas = list(db["product_views"].find(
-            {"userId": user_id, "createdAt": {"$gte": ahora - timedelta(days=30)},
+            {"userId": user_id, "createdAt": {"$gte": ahora - timedelta(days=30)}},
             {"productId": 1, "createdAt": 1},
         ).sort("createdAt", DESCENDING).limit(200))
         if visitor_id:
