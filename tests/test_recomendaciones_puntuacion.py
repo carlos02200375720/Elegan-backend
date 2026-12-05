@@ -87,5 +87,17 @@ class RecomendacionesPuntuacionTest(unittest.TestCase):
         self.assertEqual(len(selected), 1)
 
 
+    def test_producto_comprado_recientemente_sigue_apareciendo_en_ranking(self):
+        purchased = {"_id": "product-purchased", "category": "shoes"}
+        selected = puntuar_y_seleccionar(
+            products=[purchased],
+            **{
+                **self.common,
+                "vistos_comprados_recientes": {"product-purchased"},
+            },
+        )
+        self.assertEqual([item["_id"] for item in selected], ["product-purchased"])
+
+
 if __name__ == "__main__":
     unittest.main()
