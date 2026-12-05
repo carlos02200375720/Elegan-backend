@@ -30,9 +30,11 @@ class TestRecuperacionRevocaSesiones(unittest.TestCase):
         self.db = MagicMock()
         self.db.__getitem__.side_effect = lambda name: {
             "usuarios": self.db.usuarios,
+            "super-admins": self.db.admins,
             "recuperacion_contrasenas": self.db.tokens,
         }[name]
         self.db.usuarios.find_one.return_value = self.user
+        self.db.admins.find_one.return_value = None
         self.db.usuarios.update_one.return_value.matched_count = 1
         self.db.tokens.find_one.return_value = self.registro
 
