@@ -61,6 +61,21 @@ def formatear_producto(documento: dict | None) -> dict | None:
     return producto
 
 
+def agregar_conteos_comentarios(db: Any, productos: list[dict]) -> list[dict]:
+    """Añade el contador público de comentarios en una sola agregación por lote."""
+    if not productos:
+        return productos
+    ids_productos = [str(item.get("id", "")) for item in productos if item.get("id")]
+    resultados = db["comments"].aggregate([
+        {"$match": {"productId": {"$in": ids_productos}}},
+        {"$group": {"_id": "$productId", "count": {"$sum": 1}}},
+    ])
+    conteos = {str(item["_id"]): int(item["count"]) for item in resultados}
+    for producto in productos:
+        producto["commentsCount"] = conteos.get(str(producto.get("id", "")), 0)
+    return productos
+
+
 def listar_productos(
     db: Any,
     solo_publicados: bool = False,
@@ -72,23 +87,9 @@ def listar_productos(
     pagina = obtener_pagina(
         coleccion_productos(db), filtro, limit=limit, cursor=cursor, direccion=-1
     )
-    documentos = pagina["documents"]
-    conteos_comentarios: dict[str, int] = {}
-    if incluir_conteo_comentarios and documentos:
-        ids_productos = [str(item.get("_id", "")) for item in documentos]
-        resultados = db["comments"].aggregate([
-            {"$match": {"productId": {"$in": ids_productos}}},
-            {"$group": {"_id": "$productId", "count": {"$sum": 1}}},
-        ])
-        conteos_comentarios = {
-            str(item["_id"]): int(item["count"]) for item in resultados
-        }
-    items = []
-    for documento in documentos:
-        producto = formatear_producto(documento)
-        if incluir_conteo_comentarios and producto is not None:
-            producto["commentsCount"] = conteos_comentarios.get(str(producto["id"]), 0)
-        items.append(producto)
+    items = [formatear_producto(documento) for documento in pagina["documents"]]
+    if incluir_conteo_comentarios:
+        agregar_conteos_comentarios(db, items)
     return {
         "items": items,
         "hasMore": pagina["hasMore"],
@@ -132,7 +133,9 @@ def obtener_producto(
     item = coleccion_productos(db).find_one(filtro)
     if item is None:
         raise HTTPException(status_code=404, detail="PRODUCT_NOT_FOUND")
-    return {"item": formatear_producto(item)}
+    producto = formatear_producto(item)
+    agregar_conteos_comentarios(db, [producto])
+    return {"item": producto}
 
 
 def crear_producto(db: Any, datos: dict) -> dict:
