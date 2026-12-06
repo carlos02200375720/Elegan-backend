@@ -253,13 +253,15 @@ def obtener_recomendaciones(
             }
         )
     }
-    from backend.logica.productos import formatear_producto
+    from backend.logica.productos import agregar_conteos_comentarios, formatear_producto
+    items = [
+        formatear_producto(full_products[product_id])
+        for product_id in selected_ids
+        if product_id in full_products
+    ]
+    agregar_conteos_comentarios(db, items)
     return {
-        "items": [
-            formatear_producto(full_products[product_id])
-            for product_id in selected_ids
-            if product_id in full_products
-        ],
+        "items": items,
         "page": (offset // limite) + 1,
         "limit": limite,
         "hasMore": offset + len(selected_ids) < total_ranked or len(products) > candidate_limit,
