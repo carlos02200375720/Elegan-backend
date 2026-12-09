@@ -38,10 +38,31 @@ def formatear_categoria(documento: dict | None) -> dict | None:
 
 def listar_categorias(db: Any, solo_publicadas: bool = False) -> dict:
     filtro = {"isActive": True} if solo_publicadas else {}
-    documentos = coleccion_categorias(db).find(filtro).sort(
-        [("sortOrder", ASCENDING), ("createdAt", ASCENDING)]
+    documentos = list(
+        coleccion_categorias(db).find(filtro).sort(
+            [("sortOrder", ASCENDING), ("createdAt", ASCENDING)]
+        )
     )
-    return {"items": [formatear_categoria(item) for item in documentos]}
+    # El contador se calcula en MongoDB sobre todos los productos publicados,
+    # nunca sobre la página o caché parcial que tenga cargada la aplicación.
+    conteos = {
+        str(item["_id"]): int(item["count"])
+        for item in db["products"].aggregate([
+            {
+                "$match": {
+                    "isActive": True,
+                    "category": {"$type": "string", "$ne": ""},
+                }
+            },
+            {"$group": {"_id": "$category", "count": {"$sum": 1}}},
+        ])
+    }
+    items = []
+    for documento in documentos:
+        categoria = formatear_categoria(documento)
+        categoria["productCount"] = conteos.get(categoria["id"], 0)
+        items.append(categoria)
+    return {"items": items}
 
 
 def crear_categoria(db: Any, datos: dict) -> dict:
